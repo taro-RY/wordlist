@@ -15,7 +15,12 @@ import { INITIAL_KNOWLEDGE_CARDS, SUBJECTS } from '../data/knowledgeMockData';
 import { parseMathSegments } from '../utils/mathRender';
 import { tokenizeCodeLine } from '../utils/codeHighlight';
 
-test('INITIAL_KNOWLEDGE_CARDS covers all 6 subjects and all 5 card types', () => {
+test('INITIAL_KNOWLEDGE_CARDS covers all 7 subjects (4 11408 core + 3 other) and all 5 card types', () => {
+  const coreSubjects = SUBJECTS.filter((s) => s.category === 'core').map((s) => s.id);
+  const otherSubjects = SUBJECTS.filter((s) => s.category === 'other').map((s) => s.id);
+  assert.deepEqual(coreSubjects, ['math-1', 'english-1', 'cs-408', 'politics']);
+  assert.deepEqual(otherSubjects, ['cs-tech', 'ai-agent', 'custom']);
+
   const subjectIds = new Set(INITIAL_KNOWLEDGE_CARDS.map((c) => c.subjectId));
   for (const subject of SUBJECTS) {
     assert.ok(subjectIds.has(subject.id), `Missing cards for subject ${subject.id}`);

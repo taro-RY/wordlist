@@ -8,6 +8,7 @@ export type SubjectAccentKey =
   | 'slate-blue'
   | 'teal'
   | 'indigo'
+  | 'crimson'
   | 'amber'
   | 'violet'
   | 'slate';
@@ -16,15 +17,19 @@ export type SubjectIconName =
   | 'sigma'
   | 'binary'
   | 'languages'
+  | 'landmark'
   | 'cpu'
   | 'sparkles'
   | 'folder';
+
+export type SubjectCategory = 'core' | 'other';
 
 export interface Subject {
   id: string;
   name: string;
   shortName: string;
   description: string;
+  category: SubjectCategory;
   accent: SubjectAccentKey;
   icon: SubjectIconName;
   syllabusOutline?: string[];

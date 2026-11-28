@@ -3,6 +3,7 @@ import {
   Binary,
   Cpu,
   FolderOpen,
+  Landmark,
   Languages,
   Sigma,
   Sparkles,
@@ -35,6 +36,12 @@ export const SUBJECT_ACCENTS: Record<SubjectAccentKey, SubjectAccentTokens> = {
     bar: 'bg-[#4338CA] dark:bg-[#818CF8]',
     subtleBorderHover: 'hover:border-[#4338CA]/45 dark:hover:border-[#818CF8]/45',
   },
+  crimson: {
+    text: 'text-[#B91C1C] dark:text-[#F87171]',
+    iconBg: 'bg-[#B91C1C]/10 dark:bg-[#F87171]/15',
+    bar: 'bg-[#B91C1C] dark:bg-[#F87171]',
+    subtleBorderHover: 'hover:border-[#B91C1C]/45 dark:hover:border-[#F87171]/45',
+  },
   amber: {
     text: 'text-[#B45309] dark:text-[#FBBF24]',
     iconBg: 'bg-[#B45309]/10 dark:bg-[#FBBF24]/15',
@@ -66,6 +73,8 @@ export const SubjectIcon: React.FC<{
       return <Binary className={className} aria-hidden="true" />;
     case 'languages':
       return <Languages className={className} aria-hidden="true" />;
+    case 'landmark':
+      return <Landmark className={className} aria-hidden="true" />;
     case 'cpu':
       return <Cpu className={className} aria-hidden="true" />;
     case 'sparkles':

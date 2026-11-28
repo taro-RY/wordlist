@@ -43,8 +43,45 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const isRecentScope =
     route.view === 'collection' && route.scope.kind === 'recent';
 
+  const coreSubjects = SUBJECTS.filter((s) => s.category === 'core');
+  const otherSubjects = SUBJECTS.filter((s) => s.category === 'other');
+
+  const renderSubjectButton = (subject: (typeof SUBJECTS)[number]) => {
+    const isActive =
+      (route.view === 'subject' && route.subjectId === subject.id) ||
+      ((route.view === 'collection' || route.view === 'study') &&
+        'subjectId' in route.scope &&
+        route.scope.subjectId === subject.id);
+    return (
+      <button
+        key={subject.id}
+        type="button"
+        onClick={() => {
+          onNavigate({ view: 'subject', subjectId: subject.id });
+          onCloseMobileNav();
+        }}
+        className={`w-full py-1.5 text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+          isActive
+            ? 'text-[#f59e0b]'
+            : 'text-[#fffef2]/75 hover:text-[#fffef2]'
+        }`}
+      >
+        <span className="truncate">{subject.name}</span>
+        {isActive ? (
+          <span aria-hidden="true" className="shrink-0">
+            →
+          </span>
+        ) : subject.shortName ? (
+          <span className="text-[10px] font-mono text-[#fffef2]/40 shrink-0">
+            {subject.shortName}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
+
   const sidebarContent = (
-    <div className="flex flex-col h-full justify-between py-8 px-7 lg:py-10 lg:px-8">
+    <div className="flex flex-col h-full justify-between py-6 px-6 lg:py-8 lg:px-7">
       <div>
         <button
           type="button"
@@ -52,7 +89,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             onNavigate({ view: 'dashboard' });
             onCloseMobileNav();
           }}
-          className="font-hand text-[2.6rem] leading-none text-[#f59e0b] hover:opacity-90 transition-opacity cursor-pointer block text-left mb-9"
+          className="font-hand text-[2.5rem] leading-none text-[#f59e0b] hover:opacity-90 transition-opacity cursor-pointer block text-left mb-7"
         >
           Folio.
         </button>
@@ -64,7 +101,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'dashboard' });
               onCloseMobileNav();
             }}
-            className={`w-full py-3.5 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full py-3 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               route.view === 'dashboard'
                 ? 'text-[#f59e0b]'
                 : 'text-[#fffef2] hover:text-[#f59e0b]'
@@ -84,7 +121,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'collection', scope: { kind: 'all' } });
               onCloseMobileNav();
             }}
-            className={`w-full py-3.5 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full py-3 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isAllScope
                 ? 'text-[#f59e0b]'
                 : 'text-[#fffef2] hover:text-[#f59e0b]'
@@ -104,7 +141,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'collection', scope: { kind: 'favorites' } });
               onCloseMobileNav();
             }}
-            className={`w-full py-3.5 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full py-3 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isFavScope
                 ? 'text-[#f59e0b]'
                 : 'text-[#fffef2] hover:text-[#f59e0b]'
@@ -122,7 +159,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'collection', scope: { kind: 'recent' } });
               onCloseMobileNav();
             }}
-            className={`w-full py-3.5 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full py-3 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isRecentScope
                 ? 'text-[#f59e0b]'
                 : 'text-[#fffef2] hover:text-[#f59e0b]'
@@ -140,50 +177,37 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'english-folio' });
               onCloseMobileNav();
             }}
-            className="w-full py-3.5 text-base font-medium flex items-center justify-between text-[#f59e0b] hover:text-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full py-3 text-base font-medium flex items-center justify-between text-[#f59e0b] hover:text-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap"
           >
             <span>英语 3D</span>
             <span className="text-xs font-mono opacity-80">211 词</span>
           </button>
         </nav>
 
-        {/* Quiet Subject Bookshelf Quick Jump */}
-        <div className="mt-7 pt-5 border-t border-white/10">
-          <p className="text-[11px] uppercase tracking-[0.14em] text-[#fffef2]/45 mb-2.5">
-            Subjects
-          </p>
-          <div className="space-y-0.5">
-            {SUBJECTS.map((subject) => {
-              const isActive =
-                (route.view === 'subject' && route.subjectId === subject.id) ||
-                ((route.view === 'collection' || route.view === 'study') &&
-                  'subjectId' in route.scope &&
-                  route.scope.subjectId === subject.id);
-              return (
-                <button
-                  key={subject.id}
-                  type="button"
-                  onClick={() => {
-                    onNavigate({ view: 'subject', subjectId: subject.id });
-                    onCloseMobileNav();
-                  }}
-                  className={`w-full py-1.5 text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                    isActive
-                      ? 'text-[#f59e0b]'
-                      : 'text-[#fffef2]/70 hover:text-[#fffef2]'
-                  }`}
-                >
-                  <span className="truncate">{subject.name}</span>
-                  {isActive && <span aria-hidden="true">→</span>}
-                </button>
-              );
-            })}
+        {/* Quiet Subject Bookshelf Quick Jump: 11408 Core & Other */}
+        <div className="mt-6 pt-5 border-t border-white/10 space-y-4">
+          <div>
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[#f59e0b]/85 mb-2">
+              11408 考研科目
+            </p>
+            <div className="space-y-0.5">
+              {coreSubjects.map(renderSubjectButton)}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-white/10">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[#fffef2]/45 mb-2">
+              其他拓展
+            </p>
+            <div className="space-y-0.5">
+              {otherSubjects.map(renderSubjectButton)}
+            </div>
           </div>
         </div>
       </div>
 
       {/* Bottom Functional Controls (Search, Theme, Settings) */}
-      <div className="mt-8 pt-5 border-t border-white/10 space-y-3">
+      <div className="mt-7 pt-5 border-t border-white/10 space-y-3">
         <div className="flex items-center gap-2 flex-wrap">
           <ThemeSwitcher
             theme={theme}
@@ -217,14 +241,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           </button>
         </div>
 
-        <p className="text-[11px] text-[#fffef2]/45">Knowledge Folio</p>
+        <p className="text-[11px] text-[#fffef2]/45">Knowledge Folio · 11408</p>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#fffef2] dark:bg-[#141311] text-[#2b2926] dark:text-[#f5f2e8] sm:p-4 lg:p-6">
-      <div className="max-w-[1380px] mx-auto w-full min-h-[100dvh] sm:min-h-[calc(100dvh-2rem)] lg:min-h-[calc(100dvh-3rem)] bg-[#ffffff] dark:bg-[#1d1b18] sm:border-[3px] border-[#2b2926] dark:border-[#4a453e] sm:shadow-[14px_14px_0_#2b2926] dark:sm:shadow-[14px_14px_0_#070706] grid grid-cols-1 lg:grid-cols-[296px_1fr] relative">
+    <div className="min-h-[100dvh] w-full bg-[#fffef2] dark:bg-[#141311] text-[#2b2926] dark:text-[#f5f2e8] sm:p-2.5 lg:p-4 2xl:p-5">
+      <div className="max-w-[1780px] mx-auto w-full min-h-[100dvh] sm:min-h-[calc(100dvh-1.25rem)] lg:min-h-[calc(100dvh-2rem)] 2xl:min-h-[calc(100dvh-2.5rem)] bg-[#ffffff] dark:bg-[#1d1b18] sm:border-[3px] border-[#2b2926] dark:border-[#4a453e] sm:shadow-[12px_12px_0_#2b2926] dark:sm:shadow-[12px_12px_0_#070706] grid grid-cols-1 lg:grid-cols-[264px_1fr] xl:grid-cols-[276px_1fr] relative">
         {/* Desktop Dark Ink Sidebar */}
         <aside
           aria-label="Folio 主导航栏"
@@ -272,7 +296,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             onToggleMobileNav={onToggleMobileNav}
           />
 
-          <main className="flex-1 min-w-0 px-5 sm:px-10 lg:px-14 py-7 sm:py-10 lg:py-12 relative">
+          <main className="flex-1 min-w-0 px-5 sm:px-8 lg:px-10 xl:px-12 py-6 sm:py-7 lg:py-8 relative">
             {children}
           </main>
         </div>

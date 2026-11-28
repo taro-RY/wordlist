@@ -149,11 +149,20 @@ export const CustomCardModal: React.FC<CustomCardModalProps> = ({
               onChange={(e) => setSubjectId(e.target.value)}
               className="mt-1.5 w-full min-h-[38px] px-3 rounded-xl border-2 border-[#2b2926]/25 dark:border-[#524c44] bg-[#fffef2] dark:bg-[#1d1b18] text-sm text-[#2b2926] dark:text-[#f5f2e8]"
             >
-              {SUBJECTS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              <optgroup label="11408 考研核心科目">
+                {SUBJECTS.filter((s) => s.category === 'core').map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="其他拓展学科">
+                {SUBJECTS.filter((s) => s.category === 'other').map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
 

@@ -98,13 +98,8 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
         <div className="px-6 py-5 border-b border-[#DEDED8] flex items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-2xl font-semibold text-[#141413]">
-              {isWordlist ? 'Vocabulary Wordlist' : 'Study Folio 分卷'}
+              {isWordlist ? '词表目录' : 'Study Folio 分卷'}
             </h2>
-            <p className="text-xs text-[#64645E] mt-0.5">
-              {isWordlist
-                ? '搜索或按掌握状态筛选，点击即可跳转至对应词卡'
-                : '选择分卷或本卷词条，上翻书页即可核对中文释义'}
-            </p>
           </div>
           <button
             type="button"
@@ -124,7 +119,7 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={`搜索当前列表 ${words.length} 个单词或中文释义…`}
+              placeholder={`搜索 ${words.length} 词…`}
               aria-label="Search wordlist"
               className="w-full h-10 px-3 rounded-md border border-[#DEDED8] bg-[#FAF9F5] text-base sm:text-sm text-[#141413] placeholder:text-[#8A8A82] outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/10"
             />

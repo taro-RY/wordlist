@@ -16,7 +16,7 @@ interface InlineSearchBarProps {
 export const SearchBar: React.FC<InlineSearchBarProps> = ({
   value,
   onChange,
-  placeholder = '搜索卡片标题、公式、代码或标签...',
+  placeholder = '搜索卡片...',
 }) => {
   return (
     <div className="relative flex-1 min-w-[200px]">
@@ -121,7 +121,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索全库知识卡片（如：洛必达、链表、闭包、Attention、倒装）..."
+            placeholder="搜索全库知识卡片..."
             aria-label="输入全局检索关键词"
             className="flex-1 bg-transparent text-sm text-[#2b2926] dark:text-[#f5f2e8] placeholder:text-[#8b857b] dark:placeholder:text-[#6e685f] focus:outline-none"
           />

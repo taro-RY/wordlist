@@ -321,16 +321,16 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
         return;
       }
 
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'PageDown') {
-        e.preventDefault();
-        handleNext();
-      } else if (
-        e.key === 'ArrowDown' ||
-        e.key === 'ArrowLeft' ||
-        e.key === 'PageUp'
-      ) {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
         handlePrev();
+      } else if (
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowRight' ||
+        e.key === 'PageDown'
+      ) {
+        e.preventDefault();
+        handleNext();
       }
     };
 

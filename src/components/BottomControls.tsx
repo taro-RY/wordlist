@@ -39,11 +39,9 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
 
   return (
     <footer className="h-14 w-full border-t border-[#DEDED8] bg-[#F4F4F1]/95 px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0 z-30">
-      {/* Left: Quiet interaction guidance */}
+      {/* Left: Concise shortcut hint */}
       <p className="hidden lg:block text-xs text-[#64645E] whitespace-nowrap">
-        {viewMode === 'wordlist'
-          ? '滑动或滚轮左轴翻页 · 1 再记 · 2 已掌握 · ↑ ↓ 切词'
-          : '向上滑动或滚轮翻页核对释义 · 1 再记 · 2 已掌握'}
+        1 再记一下 · 2 已掌握
       </p>
 
       {/* Center: Tactile page/card navigation */}
@@ -52,11 +50,11 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           type="button"
           onClick={onPrev}
           disabled={!canPrev}
-          aria-label={viewMode === 'wordlist' ? 'Previous word card' : 'Previous page (flip down)'}
+          aria-label={viewMode === 'wordlist' ? '上一词' : '上一页'}
           className="min-h-[40px] px-3 sm:px-4 py-2 flex items-center gap-1.5 text-xs font-medium rounded-md border border-[#DEDED8] bg-[#FFFFFF] text-[#141413] hover:border-[#141413] disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
         >
-          <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{viewMode === 'wordlist' ? '上一词' : '下翻一页'}</span>
+          <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{viewMode === 'wordlist' ? '上一词' : '上一页'}</span>
         </button>
 
         <span
@@ -70,11 +68,11 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           type="button"
           onClick={onNext}
           disabled={!canNext}
-          aria-label={viewMode === 'wordlist' ? 'Next word card' : 'Next page (flip up)'}
+          aria-label={viewMode === 'wordlist' ? '下一词' : '下一页'}
           className="min-h-[40px] px-3 sm:px-4 py-2 flex items-center gap-1.5 text-xs font-medium rounded-md border border-[#141413] bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] hover:border-[#1E3A8A] disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
         >
-          <span>{viewMode === 'wordlist' ? '下一词' : '上翻核对'}</span>
-          <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{viewMode === 'wordlist' ? '下一词' : '下一页'}</span>
+          <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>
 

@@ -73,18 +73,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
             知识，随时{' '}
             <span className="text-[#b45309] dark:text-[#fbbf24]">主动翻阅</span>
           </h1>
-          <p className="mt-2 text-sm text-[#5c5852] dark:text-[#b5afa4] leading-relaxed max-w-2xl">
-            围绕 11408 考研规范（数学一、英语一、408、政治）组织章节与知识集，计算机技术与 AI / Agent 归入其他拓展，内置 211 词英语 3D 翻页专练。
-          </p>
         </div>
 
-        <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
-          <span
-            aria-hidden="true"
-            className="hidden sm:inline-block font-hand text-base text-[#b45309] dark:text-[#fbbf24] -rotate-2 select-none"
-          >
-            Don&apos;t forget to review!
-          </span>
+        <div className="flex items-center shrink-0">
           <button
             type="button"
             onClick={onOpenSearch}
@@ -183,7 +174,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Primary Section: 11408 考研核心科目 */}
       <section aria-labelledby="subjects-heading">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-4">
+        <div className="mb-4">
           <h2
             id="subjects-heading"
             className="font-display text-xl sm:text-2xl font-semibold text-[#2b2926] dark:text-[#f5f2e8] flex items-center gap-2"
@@ -191,9 +182,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>11408 考研核心科目</span>
           </h2>
-          <span className="text-xs text-[#5c5852] dark:text-[#b5afa4]">
-            数一（301） · 英一（201） · 408 专业基础 · 思想政治理论（101）
-          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4 sm:gap-5">
@@ -212,16 +200,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Secondary Section: 其他拓展学科 */}
       <section aria-labelledby="other-subjects-heading">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3.5">
+        <div className="mb-3.5">
           <h2
             id="other-subjects-heading"
             className="font-display text-lg sm:text-xl font-semibold text-[#2b2926] dark:text-[#f5f2e8]"
           >
             其他拓展学科
           </h2>
-          <span className="text-xs text-[#5c5852] dark:text-[#b5afa4]">
-            计算机技术 · AI / Agent · 自定义个人笔记
-          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -266,7 +251,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
         {recentCards.length === 0 ? (
           <p className="py-3 text-sm text-[#5c5852] dark:text-[#b5afa4]">
-            还没有浏览记录，任选上方学科开始翻阅第一张知识卡片。
+            暂无浏览记录
           </p>
         ) : (
           <div className="divide-y divide-[#2b2926]/10 dark:divide-white/10">

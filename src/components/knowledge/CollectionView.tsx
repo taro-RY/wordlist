@@ -90,11 +90,11 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
   const scopeHeading = useMemo(() => {
     switch (scope.kind) {
       case 'all':
-        return { title: '全部知识卡片', subtitle: '跨学科个人知识库总览与检索' };
+        return { title: '全部知识卡片', subtitle: '' };
       case 'favorites':
-        return { title: '我的收藏', subtitle: '标记为重点收藏的高价值知识卡片' };
+        return { title: '我的收藏', subtitle: '' };
       case 'recent':
-        return { title: '最近浏览', subtitle: '按最近访问顺序排列的学习足迹' };
+        return { title: '最近浏览', subtitle: '' };
       case 'subject': {
         const sub = SUBJECTS.find((s) => s.id === scope.subjectId);
         return {
@@ -147,9 +147,11 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#2b2926] dark:text-[#f5f2e8] mt-2">
             {scopeHeading.title}
           </h1>
-          <p className="text-xs sm:text-sm text-[#5c5852] dark:text-[#b5afa4] mt-1">
-            {scopeHeading.subtitle}
-          </p>
+          {scopeHeading.subtitle && (
+            <p className="text-xs sm:text-sm text-[#5c5852] dark:text-[#b5afa4] mt-1">
+              {scopeHeading.subtitle}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
@@ -268,10 +270,7 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
       {visibleCards.length === 0 ? (
         <div className="rounded-[20px] border-2 border-dashed border-[#2b2926]/35 dark:border-[#524c44] bg-[#fffef2] dark:bg-[#24211d] p-10 text-center">
           <p className="font-display text-lg font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-            当前筛选条件下暂无匹配的知识卡片
-          </p>
-          <p className="text-xs text-[#5c5852] dark:text-[#b5afa4] mt-1.5">
-            可以清空搜索关键词或切换其他卡片类型继续浏览。
+            暂无匹配卡片
           </p>
           <button
             type="button"

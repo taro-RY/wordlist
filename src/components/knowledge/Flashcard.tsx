@@ -277,18 +277,11 @@ export const Flashcard: React.FC<FlashcardProps> = ({
               type="button"
               data-testid="reveal-answer-btn"
               onClick={() => setAnswerVisible(true)}
-              className="w-full py-8 px-5 rounded-2xl border-2 border-dashed border-[#2b2926]/40 dark:border-[#6b6358] bg-[#fffef2] dark:bg-[#1d1b18] hover:border-[#b45309] dark:hover:border-[#fbbf24] transition-colors flex flex-col items-center justify-center gap-2 text-center cursor-pointer"
+              aria-label="显示答案 (Space)"
+              title="显示答案 (Space)"
+              className="w-full py-6 rounded-2xl border-2 border-dashed border-[#2b2926]/35 dark:border-[#6b6358] bg-[#fffef2] dark:bg-[#1d1b18] hover:border-[#b45309] dark:hover:border-[#fbbf24] text-[#b45309] dark:text-[#fbbf24] transition-colors flex items-center justify-center cursor-pointer"
             >
-              <Eye
-                className="w-5 h-5 text-[#b45309] dark:text-[#fbbf24]"
-                aria-hidden="true"
-              />
-              <span className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-                显示答案与解析
-              </span>
-              <span className="text-xs text-[#5c5852] dark:text-[#b5afa4]">
-                先尝试主动回忆核心推导或代码要点，点击或按空格键 (Space) 揭晓
-              </span>
+              <Eye className="w-6 h-6" aria-hidden="true" />
             </button>
           ) : (
             <div data-testid="card-answer-body" className="space-y-4">
@@ -299,10 +292,11 @@ export const Flashcard: React.FC<FlashcardProps> = ({
                 <button
                   type="button"
                   onClick={() => setAnswerVisible(false)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#5c5852] dark:text-[#b5afa4] hover:text-[#2b2926] dark:hover:text-[#f5f2e8] cursor-pointer"
+                  aria-label="隐藏答案 (Space)"
+                  title="隐藏答案 (Space)"
+                  className="p-1.5 rounded-full text-[#5c5852] dark:text-[#b5afa4] hover:text-[#2b2926] dark:hover:text-[#f5f2e8] hover:bg-[#fffef2] dark:hover:bg-[#1d1b18] transition-colors cursor-pointer"
                 >
-                  <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>隐藏答案</span>
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -397,11 +391,6 @@ export const Flashcard: React.FC<FlashcardProps> = ({
           </div>
         </div>
       </article>
-
-      {/* Quiet Keyboard Shortcut Legend */}
-      <p className="text-center text-xs text-[#5c5852] dark:text-[#b5afa4]">
-        快捷键：← 上一张 · → 下一张 · Space 显示/隐藏答案 · F 收藏卡片
-      </p>
     </div>
   );
 };

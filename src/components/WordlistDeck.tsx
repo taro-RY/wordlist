@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Check, Eye, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, Eye, EyeOff, RotateCcw, Sparkles } from 'lucide-react';
 import { WordCardSpec } from '../data/wordlist';
 import {
   applyWheelDelta,
@@ -90,9 +90,13 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
     const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
     const isSinglePageSwipeRef = useRef<boolean>(false);
 
-    const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+    const [maskOverrides, setMaskOverrides] = useState<Record<string, boolean>>({});
     const [activeCardIndex, setActiveCardIndex] = useState<number>(clampedInitial);
     const [dealingActive, setDealingActive] = useState<boolean>(true);
+
+    useEffect(() => {
+      setMaskOverrides({});
+    }, [progress.recallMask]);
 
     const applyKinematicsToDom = useCallback(() => {
       const state = physicsRef.current;
@@ -291,11 +295,11 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
         const currentCard = cards[activeCardIndex];
         if (!currentCard) return;
 
-        if (e.code === 'Space' && progress.recallMask) {
+        if (e.code === 'Space') {
           e.preventDefault();
-          setRevealedIds((prev) => ({
+          setMaskOverrides((prev) => ({
             ...prev,
-            [currentCard.id]: !prev[currentCard.id],
+            [currentCard.id]: !(prev[currentCard.id] ?? progress.recallMask),
           }));
         } else if (e.key === '1') {
           e.preventDefault();
@@ -388,10 +392,10 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                 <span>五连抽词试炼通关</span>
               </div>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#141413] mt-2">
-                本手 5 张词卡已全部结算
+                5 词手牌已结算
               </h2>
-              <p className="text-xs sm:text-sm text-[#575751] mt-2.5 leading-relaxed">
-                已完成全部 5 张手牌的回忆与判定，获得额外 +25 XP 奖励。继续抽一手新牌或回到完整词表。
+              <p className="text-xs sm:text-sm text-[#575751] mt-2 leading-relaxed">
+                +25 XP 试炼奖励已入账
               </p>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -400,14 +404,14 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                   onClick={onDrawNewHand}
                   className="min-h-[40px] px-4 py-2 text-xs font-medium rounded-md bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] transition-colors cursor-pointer"
                 >
-                  再抽 5 张手牌
+                  再抽 5 张
                 </button>
                 <button
                   type="button"
                   onClick={onExitChallengeHand}
                   className="min-h-[40px] px-4 py-2 text-xs font-medium rounded-md border border-[#DEDED8] bg-[#FAF9F5] text-[#141413] hover:border-[#141413] transition-colors cursor-pointer"
                 >
-                  返回全部词表
+                  返回词表
                 </button>
               </div>
             </div>
@@ -431,13 +435,13 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
               {activeFilter === 'learning'
                 ? '暂无待强化单词'
                 : activeFilter === 'mastered'
-                  ? '还没有标记已掌握的单词'
-                  : '当前筛选下没有单词'}
+                  ? '暂无已掌握单词'
+                  : '暂无匹配单词'}
             </h2>
             <p className="text-xs sm:text-sm text-[#575751] mt-2 leading-relaxed">
               {activeFilter === 'learning'
-                ? '在卡片底部点击「再记一下」，需要巩固的词会自动汇聚到这里。'
-                : '返回全部词表继续学习与标记进度。'}
+                ? '标记「再记一下」的单词会汇集到这里'
+                : '返回全部词表继续学习'}
             </p>
             <button
               type="button"
@@ -492,7 +496,7 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
 
           {cards.map((card, i) => {
             const status = getWordStatus(progress, card.id);
-            const isMasked = progress.recallMask && !revealedIds[card.id];
+            const isMasked = maskOverrides[card.id] ?? progress.recallMask;
             const cleanedDef = cleanDefinition(card.definition);
             const showSynonym =
               card.synonym &&
@@ -648,26 +652,40 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                         {isMasked ? (
                           <button
                             type="button"
+                            data-testid="wordlist-reveal-btn"
+                            aria-label="显示释义"
+                            title="显示释义"
                             onClick={() =>
-                              setRevealedIds((prev) => ({
+                              setMaskOverrides((prev) => ({
                                 ...prev,
-                                [card.id]: true,
+                                [card.id]: false,
                               }))
                             }
-                            className="w-full text-left py-2 px-3 rounded border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] transition-colors flex items-center justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+                            className="w-full py-2.5 rounded border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] text-[#1E3A8A] transition-colors flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
                           >
-                            <span className="text-xs sm:text-sm text-[#575751]">
-                              默背遮罩中 · 先回忆中文释义，点击或按 Space 查看
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] shrink-0">
-                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>显示</span>
-                            </span>
+                            <Eye className="w-4 h-4" aria-hidden="true" />
                           </button>
                         ) : (
-                          <p className="text-[15px] sm:text-base leading-relaxed font-medium text-[#141413]">
-                            {cleanedDef}
-                          </p>
+                          <div className="flex items-start justify-between gap-3">
+                            <p className="text-[15px] sm:text-base leading-relaxed font-medium text-[#141413]">
+                              {cleanedDef}
+                            </p>
+                            <button
+                              type="button"
+                              data-testid="wordlist-hide-btn"
+                              aria-label="隐藏释义"
+                              title="隐藏释义"
+                              onClick={() =>
+                                setMaskOverrides((prev) => ({
+                                  ...prev,
+                                  [card.id]: true,
+                                }))
+                              }
+                              className="p-1 rounded text-[#64645E] hover:text-[#141413] hover:bg-[#ECECE7]/60 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+                            >
+                              <EyeOff className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
                         )}
                       </div>
 

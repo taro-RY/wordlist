@@ -68,14 +68,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Theme Switch */}
         <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-              外观主题
-            </p>
-            <p className="text-xs text-[#5c5852] dark:text-[#b5afa4]">
-              选择暖调纸张浅色或护眼深色模式
-            </p>
-          </div>
+          <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
+            外观主题
+          </p>
           <div className="flex items-center gap-1 p-1 rounded-full border border-[#2b2926]/20 dark:border-[#524c44] bg-[#fffef2] dark:bg-[#1d1b18]">
             <button
               type="button"
@@ -104,14 +99,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Hide Answer By Default */}
         <div className="flex items-center justify-between gap-4 pt-4 border-t border-dashed border-[#2b2926]/15 dark:border-white/15">
-          <div>
-            <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-              默认隐藏答案
-            </p>
-            <p className="text-xs text-[#5c5852] dark:text-[#b5afa4]">
-              进入卡片学习页时先显示题目以主动回忆
-            </p>
-          </div>
+          <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
+            默认隐藏答案
+          </p>
           <button
             type="button"
             role="switch"
@@ -138,14 +128,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Preferred Collection Layout */}
         <div className="flex items-center justify-between gap-4 pt-4 border-t border-dashed border-[#2b2926]/15 dark:border-white/15">
-          <div>
-            <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-              知识集默认视图
-            </p>
-            <p className="text-xs text-[#5c5852] dark:text-[#b5afa4]">
-              控制知识列表页初始展示方式
-            </p>
-          </div>
+          <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
+            知识集默认视图
+          </p>
           <div className="flex items-center gap-1 p-1 rounded-full border border-[#2b2926]/20 dark:border-[#524c44] bg-[#fffef2] dark:bg-[#1d1b18]">
             <button
               type="button"
@@ -178,8 +163,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Reset Local Progress */}
         <div className="pt-4 border-t border-dashed border-[#2b2926]/15 dark:border-white/15 flex items-center justify-between gap-3">
-          <div className="text-xs text-[#5c5852] dark:text-[#b5afa4]">
-            重置收藏与掌握标记（保留演示数据）
+          <div className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
+            学习进度
           </div>
           {!confirmReset ? (
             <button

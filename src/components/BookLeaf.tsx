@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Eye, RotateCcw } from 'lucide-react';
+import { Check, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { WordCardSpec } from '../data/wordlist';
 import {
   cleanDefinition,
@@ -24,9 +24,8 @@ interface BookLeafProps {
   index: number;
   totalLeaves: number;
   sessionNumber: string;
-  recallMask: boolean;
-  isVersoRevealed: boolean;
-  onRevealVerso: (wordId: string) => void;
+  isVersoMasked: boolean;
+  onToggleVersoMask: (wordId: string) => void;
   onMarkWord: (wordId: string, status: WordMasteryStatus, advanceNext?: boolean) => void;
   onJumpToStart: () => void;
   registerHandles: (index: number, handles: LeafElementHandles) => void;
@@ -40,9 +39,8 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
   index,
   totalLeaves,
   sessionNumber,
-  recallMask,
-  isVersoRevealed,
-  onRevealVerso,
+  isVersoMasked,
+  onToggleVersoMask,
   onMarkWord,
   onJumpToStart,
   registerHandles,
@@ -62,7 +60,7 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
 
   const exampleSegments = highlightWordSegments(rectoCard.example, rectoCard.word);
   const versoDef = versoCard ? cleanDefinition(versoCard.definition) : '';
-  const isMasked = Boolean(versoCard && recallMask && !isVersoRevealed);
+  const isMasked = Boolean(versoCard && isVersoMasked);
 
   return (
     <div
@@ -139,8 +137,7 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
             </p>
           </div>
 
-          <div className="pt-2.5 border-t border-[#ECECE7] flex items-center justify-between text-[11px] sm:text-xs text-[#64645E]">
-            <span>上页为本词中文精解 · 向上翻页切换下一词</span>
+          <div className="pt-2.5 border-t border-[#ECECE7] flex items-center justify-end text-[11px] sm:text-xs text-[#64645E]">
             <span className="font-mono-tabular">卷 {sessionNumber}</span>
           </div>
         </div>
@@ -176,13 +173,9 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
         {versoCard ? (
           <div className="flex-1 px-5 py-4 sm:px-7 sm:py-5 flex flex-col justify-between min-h-0">
             <div className="flex items-center justify-between gap-3 text-xs text-[#64645E] pb-2 border-b border-[#E5E4DE]">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono-tabular text-[#1E3A8A] font-medium shrink-0">
-                  #{versoCard.index} · {versoCard.word}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span className="truncate">中文释义与打卡</span>
-              </div>
+              <span className="font-mono-tabular text-[#1E3A8A] font-medium shrink-0">
+                #{versoCard.index} · {versoCard.word}
+              </span>
               {versoCard.synonym && versoCard.synonym.trim() !== versoDef && (
                 <span className="hidden sm:inline truncate max-w-[160px]">
                   近义 · {versoCard.synonym}
@@ -194,28 +187,37 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
               {isMasked ? (
                 <button
                   type="button"
-                  onClick={() => onRevealVerso(versoCard.id)}
-                  className="w-full text-left py-3 px-4 rounded-md border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                  data-testid={`folio-leaf-${index}-reveal-btn`}
+                  aria-label="显示释义"
+                  title="显示释义"
+                  onClick={() => onToggleVersoMask(versoCard.id)}
+                  className="w-full py-3.5 rounded-md border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] text-[#1E3A8A] transition-colors flex items-center justify-center cursor-pointer"
                 >
-                  <span className="text-xs sm:text-sm text-[#575751]">
-                    默背遮罩中 · 先看下方英文例句回忆，点击或按 Space 显示释义
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] shrink-0">
-                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>显示</span>
-                  </span>
+                  <Eye className="w-4 h-4" aria-hidden="true" />
                 </button>
               ) : (
-                <>
-                  <p className="text-lg sm:text-xl font-semibold text-[#141413] leading-snug">
-                    {versoDef}
-                  </p>
-                  {versoCard.exampleZh && (
-                    <p className="text-xs sm:text-[13.5px] leading-relaxed text-[#4A4A45] mt-2">
-                      {versoCard.exampleZh}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-lg sm:text-xl font-semibold text-[#141413] leading-snug">
+                      {versoDef}
                     </p>
-                  )}
-                </>
+                    {versoCard.exampleZh && (
+                      <p className="text-xs sm:text-[13.5px] leading-relaxed text-[#4A4A45] mt-2">
+                        {versoCard.exampleZh}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid={`folio-leaf-${index}-hide-btn`}
+                    aria-label="隐藏释义"
+                    title="隐藏释义"
+                    onClick={() => onToggleVersoMask(versoCard.id)}
+                    className="p-1 rounded text-[#64645E] hover:text-[#141413] hover:bg-[#ECECE7]/70 transition-colors shrink-0 cursor-pointer"
+                  >
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
               )}
             </div>
 
@@ -224,12 +226,8 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
                 handlesRef.current.versoActions = el;
                 syncRegistration();
               }}
-              className="pt-2.5 border-t border-[#E5E4DE] flex items-center justify-between gap-3"
+              className="pt-2.5 border-t border-[#E5E4DE] flex items-center justify-end gap-3"
             >
-              <span className="hidden sm:inline text-[11px] text-[#64645E]">
-                对应下方「{versoCard.word}」· 标记后自动翻下一词
-              </span>
-
               <div className="flex items-center gap-2 ml-auto">
                 <button
                   type="button"
@@ -263,17 +261,14 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
           /* End of session Verso (above the Back Cover Colophon Summary) */
           <div className="flex-1 px-5 py-4 sm:px-7 sm:py-5 flex flex-col justify-between min-h-0">
             <div className="flex items-center justify-between text-xs text-[#64645E] pb-2 border-b border-[#E5E4DE]">
-              <span className="font-mono-tabular">卷 {sessionNumber} · 末页</span>
-              <span className="font-mono-tabular">End of Session</span>
+              <span className="font-mono-tabular">卷 {sessionNumber}</span>
+              <span className="font-mono-tabular">{totalLeaves} / {totalLeaves}</span>
             </div>
 
             <div className="my-auto">
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413]">
-                本卷词卡已全部翻阅
+                本卷已翻完
               </h2>
-              <p className="text-xs sm:text-[13px] text-[#575751] mt-1.5">
-                可在下方查看本卷学习小结，或随时切换至下一卷继续学习。
-              </p>
             </div>
 
             <div

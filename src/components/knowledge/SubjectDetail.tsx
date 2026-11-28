@@ -151,13 +151,10 @@ export const SubjectDetail: React.FC<SubjectDetailProps> = ({
             <div className="w-10 h-10 rounded-xl bg-[#f59e0b]/15 text-[#b45309] dark:text-[#fbbf24] flex items-center justify-center shrink-0">
               <BookOpenCheck className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div>
+            <div className="flex items-center">
               <h2 className="font-display text-lg font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-                英语一 211 词 3D 左轴翻页与双面 Study Folio
+                英语一 211 词 3D 翻页 & Study Folio
               </h2>
-              <p className="text-xs sm:text-sm text-[#5c5852] dark:text-[#b5afa4] mt-1">
-                完整保留原有 211 个 Anki 生词、典藏卡框、五连抽词试炼与上下双页核对模式。
-              </p>
             </div>
           </div>
 
@@ -174,16 +171,13 @@ export const SubjectDetail: React.FC<SubjectDetailProps> = ({
 
       {/* Chapters & Knowledge Sets */}
       <section aria-labelledby="chapters-heading">
-        <div className="flex items-baseline justify-between gap-4 mb-4">
+        <div className="mb-4">
           <h2
             id="chapters-heading"
             className="font-hand text-3xl text-[#2b2926] dark:text-[#f5f2e8]"
           >
             章节与知识集
           </h2>
-          <span className="text-xs text-[#5c5852] dark:text-[#b5afa4]">
-            点击章节或具体知识集浏览卡片列表
-          </span>
         </div>
 
         <ChapterList
@@ -211,11 +205,8 @@ export const SubjectDetail: React.FC<SubjectDetailProps> = ({
       {subject.syllabusOutline && subject.syllabusOutline.length > 0 && (
         <section className="rounded-[20px] border-2 border-[#2b2926] dark:border-[#524c44] bg-[#fffef2] dark:bg-[#24211d] p-5 sm:p-6">
           <h2 className="font-display text-lg font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-            完整考纲章节图谱
+            考纲章节图谱
           </h2>
-          <p className="text-xs text-[#5c5852] dark:text-[#b5afa4] mt-1">
-            标亮章节已录入交互式学习卡片，点击即可进入对应知识集。
-          </p>
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
             {subject.syllabusOutline.map((title, idx) => {
               const matchedChapter = chapters.find((ch) => ch.title === title);

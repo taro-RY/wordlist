@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Check, Eye, RotateCcw } from 'lucide-react';
+import { Check, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import {
   applyWheelDelta,
   beginDrag,
@@ -82,10 +82,14 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
     const activePointerIdRef = useRef<number | null>(null);
     const isSinglePageSwipeRef = useRef<boolean>(false);
 
-    const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+    const [maskOverrides, setMaskOverrides] = useState<Record<string, boolean>>({});
     const [activePage, setActivePage] = useState<number>(
       Math.min(initialPage, totalLeaves)
     );
+
+    useEffect(() => {
+      setMaskOverrides({});
+    }, [progress.recallMask]);
 
     const applyKinematicsToDom = useCallback(() => {
       const state = physicsRef.current;
@@ -281,11 +285,11 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
         const currentCard = cards[activePage];
         if (!currentCard) return;
 
-        if (e.code === 'Space' && progress.recallMask) {
+        if (e.code === 'Space') {
           e.preventDefault();
-          setRevealedIds((prev) => ({
+          setMaskOverrides((prev) => ({
             ...prev,
-            [currentCard.id]: !prev[currentCard.id],
+            [currentCard.id]: !(prev[currentCard.id] ?? progress.recallMask),
           }));
         } else if (e.key === '1') {
           e.preventDefault();
@@ -348,7 +352,7 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
       : 'unseen';
     const firstDef = firstCard ? cleanDefinition(firstCard.definition) : '';
     const isFirstMasked = Boolean(
-      firstCard && progress.recallMask && !revealedIds[firstCard.id]
+      firstCard && (maskOverrides[firstCard.id] ?? progress.recallMask)
     );
 
     const sessionMastered = cards.filter(
@@ -396,13 +400,9 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
             {firstCard ? (
               <div className="w-full h-full bg-[#FAF9F5] border border-[#DEDED8] rounded-t-xl rounded-b-none px-5 py-4 sm:px-7 sm:py-5 flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-3 text-xs text-[#64645E] pb-2 border-b border-[#E5E4DE]">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono-tabular text-[#1E3A8A] font-medium shrink-0">
-                      #{firstCard.index} · {firstCard.word}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="truncate">中文释义与打卡</span>
-                  </div>
+                  <span className="font-mono-tabular text-[#1E3A8A] font-medium shrink-0">
+                    #{firstCard.index} · {firstCard.word}
+                  </span>
                   {firstCard.synonym && firstCard.synonym.trim() !== firstDef && (
                     <span className="hidden sm:inline truncate max-w-[160px]">
                       近义 · {firstCard.synonym}
@@ -414,44 +414,54 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
                   {isFirstMasked ? (
                     <button
                       type="button"
+                      data-testid="folio-cover-reveal-btn"
+                      aria-label="显示释义"
+                      title="显示释义"
                       onClick={() =>
-                        setRevealedIds((prev) => ({
+                        setMaskOverrides((prev) => ({
                           ...prev,
-                          [firstCard.id]: true,
+                          [firstCard.id]: false,
                         }))
                       }
-                      className="w-full text-left py-3 px-4 rounded-md border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                      className="w-full py-3.5 rounded-md border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] text-[#1E3A8A] transition-colors flex items-center justify-center cursor-pointer"
                     >
-                      <span className="text-xs sm:text-sm text-[#575751]">
-                        默背遮罩中 · 先看下方英文例句回忆，点击或按 Space 显示释义
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] shrink-0">
-                        <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>显示</span>
-                      </span>
+                      <Eye className="w-4 h-4" aria-hidden="true" />
                     </button>
                   ) : (
-                    <>
-                      <p className="text-lg sm:text-xl font-semibold text-[#141413] leading-snug">
-                        {firstDef}
-                      </p>
-                      {firstCard.exampleZh && (
-                        <p className="text-xs sm:text-[13.5px] leading-relaxed text-[#4A4A45] mt-2">
-                          {firstCard.exampleZh}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-lg sm:text-xl font-semibold text-[#141413] leading-snug">
+                          {firstDef}
                         </p>
-                      )}
-                    </>
+                        {firstCard.exampleZh && (
+                          <p className="text-xs sm:text-[13.5px] leading-relaxed text-[#4A4A45] mt-2">
+                            {firstCard.exampleZh}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        data-testid="folio-cover-hide-btn"
+                        aria-label="隐藏释义"
+                        title="隐藏释义"
+                        onClick={() =>
+                          setMaskOverrides((prev) => ({
+                            ...prev,
+                            [firstCard.id]: true,
+                          }))
+                        }
+                        className="p-1 rounded text-[#64645E] hover:text-[#141413] hover:bg-[#ECECE7]/70 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <EyeOff className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   )}
                 </div>
 
                 <div
                   ref={insideCoverActionsRef}
-                  className="pt-2.5 border-t border-[#E5E4DE] flex items-center justify-between gap-3"
+                  className="pt-2.5 border-t border-[#E5E4DE] flex items-center justify-end gap-3"
                 >
-                  <span className="hidden sm:inline text-[11px] text-[#64645E]">
-                    对应下方「{firstCard.word}」· 标记后自动翻下一词
-                  </span>
-
                   <div className="flex items-center gap-2 ml-auto">
                     <button
                       type="button"
@@ -488,7 +498,7 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
           <div className="absolute left-0 top-1/2 w-full h-1/2">
             <div className="w-full h-full bg-[#EAE9E4] border border-[#DEDED8] rounded-b-xl rounded-t-none p-5 sm:p-6 flex flex-col justify-between">
               <div className="flex items-center justify-between text-xs text-[#64645E] pt-1">
-                <span className="font-mono-tabular">本卷小结 · Session Summary</span>
+                <span className="font-mono-tabular">本卷小结</span>
                 <span className="font-mono-tabular">
                   {totalLeaves} / {totalLeaves}
                 </span>
@@ -496,10 +506,10 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
 
               <div>
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413]">
-                  「{activeSession?.title}」翻阅完成
+                  「{activeSession?.title}」已完成
                 </h2>
                 <p className="text-xs sm:text-[13px] leading-relaxed text-[#575751] mt-1.5 max-w-md">
-                  本卷已掌握 {sessionMastered} 词，待强化 {sessionLearning} 词，当前累计 {progress.xp} XP（最佳连胜 ×{progress.bestStreak}）。
+                  已掌握 {sessionMastered} · 待强化 {sessionLearning} · {progress.xp} XP（最佳连胜 ×{progress.bestStreak}）
                 </p>
               </div>
 
@@ -553,10 +563,14 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
                   index={index}
                   totalLeaves={totalLeaves}
                   sessionNumber={activeSession.number}
-                  recallMask={progress.recallMask}
-                  isVersoRevealed={Boolean(nextCard && revealedIds[nextCard.id])}
-                  onRevealVerso={(wordId) =>
-                    setRevealedIds((prev) => ({ ...prev, [wordId]: true }))
+                  isVersoMasked={Boolean(
+                    nextCard && (maskOverrides[nextCard.id] ?? progress.recallMask)
+                  )}
+                  onToggleVersoMask={(wordId) =>
+                    setMaskOverrides((prev) => ({
+                      ...prev,
+                      [wordId]: !(prev[wordId] ?? progress.recallMask),
+                    }))
                   }
                   onMarkWord={onMarkWord}
                   onJumpToStart={() => {

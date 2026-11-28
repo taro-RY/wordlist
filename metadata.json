@@ -2,5 +2,7 @@
   "name": "Folia Monograph",
   "description": "An interactive architectural field folio with top-hinged book-page card flipping and physically damped inertia.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

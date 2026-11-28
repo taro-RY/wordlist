@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useImperativeHandle, useRef } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Check, Eye, RotateCcw, Sparkles } from 'lucide-react';
 import { WordCardSpec } from '../data/wordlist';
 import {
   applyWheelDelta,
@@ -13,78 +14,144 @@ import {
   stepPhysics,
   updateDrag,
 } from '../physics/bookFlipPhysics';
-
-export interface WordlistDeckHandle {
-  stepBy: (delta: number) => void;
-  jumpTo: (index: number) => void;
-  setFeel: (feel: FeelPreset) => void;
-}
+import {
+  cleanDefinition,
+  DeckFilterMode,
+  getWordStatus,
+  highlightWordSegments,
+  LearningProgressState,
+  WordMasteryStatus,
+} from '../state/learningProgress';
+import { BookDeckHandle } from './BookFolioDeck';
+import { ImpactFxOverlay, ImpactSignal } from './ImpactFxOverlay';
 
 interface WordlistDeckProps {
   cards: WordCardSpec[];
+  totalCorpusCount: number;
+  activeFilter: DeckFilterMode;
+  isChallengeHand: boolean;
+  challengeCompleted: boolean;
+  dealEpoch: number;
   initialIndex: number;
   feel: FeelPreset;
   disabled?: boolean;
+  progress: LearningProgressState;
+  impactSignal: ImpactSignal | null;
   onIndexChange: (index: number) => void;
+  onMarkWord: (wordId: string, status: WordMasteryStatus, advanceNext?: boolean) => void;
+  onResetFilter: () => void;
+  onDrawNewHand: () => void;
+  onExitChallengeHand: () => void;
 }
 
-interface CardHandles {
+interface CardDomHandles {
   wrapper: HTMLDivElement | null;
   shade: HTMLDivElement | null;
+  highlight: HTMLDivElement | null;
+  actions: HTMLDivElement | null;
 }
 
-export const WordlistDeck = React.forwardRef<WordlistDeckHandle, WordlistDeckProps>(
-  ({ cards, initialIndex, feel, disabled = false, onIndexChange }, ref) => {
+export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
+  (
+    {
+      cards,
+      totalCorpusCount,
+      activeFilter,
+      isChallengeHand,
+      challengeCompleted,
+      dealEpoch,
+      initialIndex,
+      feel,
+      disabled = false,
+      progress,
+      impactSignal,
+      onIndexChange,
+      onMarkWord,
+      onResetFilter,
+      onDrawNewHand,
+      onExitChallengeHand,
+    },
+    ref
+  ) => {
     const totalCards = cards.length;
-    const maxProgress = Math.max(0, totalCards - 1);
+    const clampedInitial = Math.min(Math.max(0, initialIndex), Math.max(0, totalCards - 1));
 
     const stageRef = useRef<HTMLDivElement | null>(null);
-    const stackRef = useRef<HTMLDivElement | null>(null);
-    const cardHandlesRef = useRef<Array<CardHandles>>(
-      Array.from({ length: totalCards }, () => ({ wrapper: null, shade: null }))
-    );
-
+    const cardStackRef = useRef<HTMLDivElement | null>(null);
+    const handlesRef = useRef<Array<CardDomHandles | null>>([]);
     const physicsRef = useRef(
-      createInitialPhysicsState(maxProgress, initialIndex, feel)
+      createInitialPhysicsState(Math.max(0, totalCards - 1), clampedInitial, feel)
     );
     const rafIdRef = useRef<number | null>(null);
     const lastFrameMsRef = useRef<number | null>(null);
-    const lastReportedIndexRef = useRef<number>(initialIndex);
+    const lastReportedRef = useRef<number>(clampedInitial);
     const activePointerIdRef = useRef<number | null>(null);
-    const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
+    const dragAxisRef = useRef<'x' | 'y' | null>(null);
+    const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
+    const isSinglePageSwipeRef = useRef<boolean>(false);
+
+    const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+    const [activeCardIndex, setActiveCardIndex] = useState<number>(clampedInitial);
+    const [dealingActive, setDealingActive] = useState<boolean>(true);
 
     const applyKinematicsToDom = useCallback(() => {
       const state = physicsRef.current;
       const p = state.progress;
+      const activeIdx = Math.round(p);
 
       for (let i = 0; i < totalCards; i++) {
-        const handles = cardHandlesRef.current[i];
-        if (!handles || !handles.wrapper) continue;
+        const h = handlesRef.current[i];
+        if (!h || !h.wrapper) continue;
+
+        const d = i - p;
+        if (d < -1.05 || d > 4.25) {
+          if (h.wrapper.style.display !== 'none') {
+            h.wrapper.style.display = 'none';
+          }
+          continue;
+        }
 
         const k = computeWordlistCardKinematics(i, p, totalCards);
-        handles.wrapper.style.transform = `translate3d(0, ${k.translateYPx.toFixed(
-          2
-        )}px, ${k.translateZPx.toFixed(2)}px) rotateX(${k.angleDeg.toFixed(3)}deg)`;
-        handles.wrapper.style.opacity = k.opacity.toFixed(3);
-        handles.wrapper.style.zIndex = String(k.zIndex);
-        handles.wrapper.style.pointerEvents =
-          k.opacity > 0.05 && k.relativeDepth >= -0.25 ? 'auto' : 'none';
+        if (k.opacity <= 0.005) {
+          if (h.wrapper.style.display !== 'none') {
+            h.wrapper.style.display = 'none';
+          }
+          continue;
+        }
 
-        if (handles.shade) {
-          handles.shade.style.opacity = k.shadeOpacity.toFixed(3);
+        if (h.wrapper.style.display !== 'block') {
+          h.wrapper.style.display = 'block';
+        }
+
+        h.wrapper.style.transform = `translate3d(${k.translateXPx.toFixed(
+          2
+        )}px, 0, ${k.translateZPx.toFixed(2)}px) rotateY(${k.angleDeg.toFixed(3)}deg)`;
+        h.wrapper.style.opacity = k.opacity.toFixed(3);
+        h.wrapper.style.zIndex = String(k.zIndex);
+
+        if (h.shade) {
+          h.shade.style.opacity = k.shadeOpacity.toFixed(3);
+        }
+        if (h.highlight) {
+          const highlightOpacity =
+            k.angleDeg < 0 ? Math.min(0.42, (Math.abs(k.angleDeg) / 55) * 0.42) : 0;
+          h.highlight.style.opacity = highlightOpacity.toFixed(3);
+        }
+        if (h.actions) {
+          h.actions.style.pointerEvents = i === activeIdx ? 'auto' : 'none';
         }
       }
 
-      const discreteIndex = Math.round(p);
       if (stageRef.current) {
         stageRef.current.setAttribute('data-progress', p.toFixed(3));
-        stageRef.current.setAttribute('data-current-index', String(discreteIndex));
+        stageRef.current.setAttribute('data-current-index', String(activeIdx));
         stageRef.current.setAttribute('data-mode', state.mode);
       }
 
-      if (discreteIndex !== lastReportedIndexRef.current) {
-        lastReportedIndexRef.current = discreteIndex;
-        onIndexChange(discreteIndex);
+      if (activeIdx !== lastReportedRef.current) {
+        lastReportedRef.current = activeIdx;
+        setActiveCardIndex(activeIdx);
+        onIndexChange(activeIdx);
       }
     }, [onIndexChange, totalCards]);
 
@@ -114,10 +181,35 @@ export const WordlistDeck = React.forwardRef<WordlistDeckHandle, WordlistDeckPro
       rafIdRef.current = requestAnimationFrame(tick);
     }, [applyKinematicsToDom]);
 
+    // Trigger staggered Yu-Gi-Oh card deal animation whenever dealEpoch updates
+    useEffect(() => {
+      setDealingActive(true);
+      const timer = window.setTimeout(() => {
+        setDealingActive(false);
+      }, 720);
+      return () => window.clearTimeout(timer);
+    }, [dealEpoch]);
+
+    // Reset physics bounds cleanly when filtered card list or challenge hand changes
+    useEffect(() => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      const nextMax = Math.max(0, totalCards - 1);
+      const nextIdx = Math.min(Math.max(0, initialIndex), nextMax);
+      handlesRef.current = handlesRef.current.slice(0, totalCards);
+      physicsRef.current = createInitialPhysicsState(nextMax, nextIdx, feel);
+      lastReportedRef.current = nextIdx;
+      setActiveCardIndex(nextIdx);
+      applyKinematicsToDom();
+    }, [totalCards, activeFilter, isChallengeHand, dealEpoch, applyKinematicsToDom]); // eslint-disable-line react-hooks/exhaustive-deps
+
     useImperativeHandle(
       ref,
       () => ({
         stepBy: (delta: number) => {
+          if (totalCards <= 1) return;
           const reducedMotion =
             typeof window !== 'undefined' &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -135,6 +227,7 @@ export const WordlistDeck = React.forwardRef<WordlistDeckHandle, WordlistDeckPro
           startLoop();
         },
         jumpTo: (index: number) => {
+          if (totalCards === 0) return;
           const reducedMotion =
             typeof window !== 'undefined' &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -155,7 +248,7 @@ export const WordlistDeck = React.forwardRef<WordlistDeckHandle, WordlistDeckPro
           physicsRef.current = setPhysicsFeel(physicsRef.current, nextFeel);
         },
       }),
-      [applyKinematicsToDom, startLoop]
+      [applyKinematicsToDom, startLoop, totalCards]
     );
 
     useEffect(() => {
@@ -173,180 +266,522 @@ export const WordlistDeck = React.forwardRef<WordlistDeckHandle, WordlistDeckPro
     }, [feel]);
 
     useEffect(() => {
-      if (disabled) return;
-
+      if (disabled || totalCards <= 1) return;
       const handleWheel = (e: WheelEvent) => {
         e.preventDefault();
+        const dominantDelta =
+          Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
         physicsRef.current = applyWheelDelta(
           physicsRef.current,
-          e.deltaY,
+          dominantDelta,
           e.deltaMode,
           performance.now()
         );
         startLoop();
       };
-
       window.addEventListener('wheel', handleWheel, { passive: false });
-      return () => {
-        window.removeEventListener('wheel', handleWheel);
+      return () => window.removeEventListener('wheel', handleWheel);
+    }, [disabled, startLoop, totalCards]);
+
+    useEffect(() => {
+      if (disabled || totalCards === 0 || challengeCompleted) return;
+      const handleStudyKeys = (e: KeyboardEvent) => {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        const currentCard = cards[activeCardIndex];
+        if (!currentCard) return;
+
+        if (e.code === 'Space' && progress.recallMask) {
+          e.preventDefault();
+          setRevealedIds((prev) => ({
+            ...prev,
+            [currentCard.id]: !prev[currentCard.id],
+          }));
+        } else if (e.key === '1') {
+          e.preventDefault();
+          onMarkWord(currentCard.id, 'learning', true);
+        } else if (e.key === '2') {
+          e.preventDefault();
+          onMarkWord(currentCard.id, 'mastered', true);
+        }
       };
-    }, [disabled, startLoop]);
+      window.addEventListener('keydown', handleStudyKeys);
+      return () => window.removeEventListener('keydown', handleStudyKeys);
+    }, [
+      activeCardIndex,
+      cards,
+      challengeCompleted,
+      disabled,
+      onMarkWord,
+      progress.recallMask,
+      totalCards,
+    ]);
 
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement | null;
-      if (target && target.closest('button, a')) return;
+      if (target && target.closest('button, a, input')) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (totalCards <= 1 || challengeCompleted) return;
 
       activePointerIdRef.current = e.pointerId;
-      pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+      isSinglePageSwipeRef.current =
+        e.pointerType === 'touch' || window.innerWidth < 768;
+      dragAxisRef.current = null;
+      dragStartPosRef.current = { x: e.clientX, y: e.clientY };
       e.currentTarget.setPointerCapture(e.pointerId);
-      physicsRef.current = beginDrag(
-        physicsRef.current,
-        e.clientY,
-        performance.now()
-      );
+      physicsRef.current = beginDrag(physicsRef.current, 0, performance.now());
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-      if (activePointerIdRef.current !== e.pointerId) return;
-      const cardHeight = stackRef.current?.clientHeight ?? 340;
-      const dragPxPerCard = Math.max(cardHeight * 0.78, 200);
+      if (activePointerIdRef.current !== e.pointerId || !dragStartPosRef.current) return;
+
+      const dx = e.clientX - dragStartPosRef.current.x;
+      const dy = e.clientY - dragStartPosRef.current.y;
+
+      if (dragAxisRef.current === null && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+        dragAxisRef.current = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+
+      const deltaAlongAxis = dragAxisRef.current === 'x' ? dx : dy;
+      const stackWidth = cardStackRef.current?.clientWidth ?? 460;
+      const dragPxPerCard = Math.max(stackWidth * 0.65, 220);
 
       physicsRef.current = updateDrag(
         physicsRef.current,
-        e.clientY,
+        deltaAlongAxis,
         performance.now(),
-        dragPxPerCard
+        dragPxPerCard,
+        { singlePage: isSinglePageSwipeRef.current }
       );
       applyKinematicsToDom();
     };
 
     const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
       if (activePointerIdRef.current !== e.pointerId) return;
-      const startPos = pointerDownPosRef.current;
       activePointerIdRef.current = null;
-      pointerDownPosRef.current = null;
-
+      dragAxisRef.current = null;
+      dragStartPosRef.current = null;
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
-
-      const movedDist = startPos
-        ? Math.hypot(e.clientX - startPos.x, e.clientY - startPos.y)
-        : 999;
-
-      // If user tapped a peeking card behind the active card without dragging, bring it forward
-      if (movedDist < 6) {
-        const hitCard = (e.target as HTMLElement | null)?.closest(
-          '[data-wordcard-index]'
-        );
-        const tappedAttr = hitCard?.getAttribute('data-wordcard-index');
-        if (tappedAttr !== null && tappedAttr !== undefined) {
-          const tappedIdx = Number(tappedAttr);
-          if (
-            !Number.isNaN(tappedIdx) &&
-            tappedIdx !== Math.round(physicsRef.current.progress)
-          ) {
-            physicsRef.current = jumpToPage(physicsRef.current, tappedIdx);
-            startLoop();
-            return;
-          }
-        }
-      }
-
-      physicsRef.current = endDrag(physicsRef.current, performance.now());
+      physicsRef.current = endDrag(physicsRef.current, performance.now(), {
+        singlePage: isSinglePageSwipeRef.current,
+      });
       startLoop();
     };
+
+    const shouldShake = Boolean(impactSignal && impactSignal.tier !== 'none');
+
+    if (isChallengeHand && challengeCompleted) {
+      return (
+        <div
+          ref={stageRef}
+          data-testid="wordlist-stage"
+          className="relative flex-1 w-full flex items-center justify-center px-4 py-6 overflow-hidden"
+        >
+          <ImpactFxOverlay signal={impactSignal} />
+          <div className="relative w-[min(88vw,480px)] rounded-xl border-2 border-[#141413] bg-[#FFFFFF] p-7 sm:p-9 text-center shadow-[0_18px_40px_-16px_rgba(20,20,19,0.22)]">
+            <div className="pointer-events-none absolute inset-[6px] rounded-[8px] border border-[#DEDED8]" />
+            <div className="relative">
+              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B45309]">
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span>五连抽词试炼通关</span>
+              </div>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#141413] mt-2">
+                本手 5 张词卡已全部结算
+              </h2>
+              <p className="text-xs sm:text-sm text-[#575751] mt-2.5 leading-relaxed">
+                已完成全部 5 张手牌的回忆与判定，获得额外 +25 XP 奖励。继续抽一手新牌或回到完整词表。
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={onDrawNewHand}
+                  className="min-h-[40px] px-4 py-2 text-xs font-medium rounded-md bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] transition-colors cursor-pointer"
+                >
+                  再抽 5 张手牌
+                </button>
+                <button
+                  type="button"
+                  onClick={onExitChallengeHand}
+                  className="min-h-[40px] px-4 py-2 text-xs font-medium rounded-md border border-[#DEDED8] bg-[#FAF9F5] text-[#141413] hover:border-[#141413] transition-colors cursor-pointer"
+                >
+                  返回全部词表
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (totalCards === 0) {
+      return (
+        <div
+          ref={stageRef}
+          data-testid="wordlist-stage"
+          className="relative flex-1 w-full flex items-center justify-center px-4 py-6"
+        >
+          <div className="w-[min(90vw,460px)] rounded-xl border border-[#DEDED8] bg-[#FFFFFF] p-7 sm:p-9 text-center shadow-[0_12px_32px_-16px_rgba(20,20,19,0.14)]">
+            <p className="font-mono-tabular text-xs text-[#64645E]">
+              0 / {totalCorpusCount}
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413] mt-2">
+              {activeFilter === 'learning'
+                ? '暂无待强化单词'
+                : activeFilter === 'mastered'
+                  ? '还没有标记已掌握的单词'
+                  : '当前筛选下没有单词'}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#575751] mt-2 leading-relaxed">
+              {activeFilter === 'learning'
+                ? '在卡片底部点击「再记一下」，需要巩固的词会自动汇聚到这里。'
+                : '返回全部词表继续学习与标记进度。'}
+            </p>
+            <button
+              type="button"
+              onClick={onResetFilter}
+              className="mt-5 min-h-[40px] px-4 py-2 text-xs font-medium rounded-md bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+            >
+              查看全部 {totalCorpusCount} 个单词
+            </button>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div
         ref={stageRef}
         data-testid="wordlist-stage"
-        data-progress={initialIndex.toFixed(3)}
-        data-current-index={String(initialIndex)}
+        data-progress={clampedInitial.toFixed(3)}
+        data-current-index={String(clampedInitial)}
         data-mode="idle"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
-        className="relative flex-1 w-full flex items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing px-4"
+        className="relative flex-1 w-full flex flex-col items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing px-4 py-3"
       >
-        {/* 3D Perspective Stage anchored around an invisible front/top pillar (50% 0%) */}
+        <ImpactFxOverlay signal={impactSignal} />
+
+        {isChallengeHand && (
+          <div className="mb-6 flex items-center gap-2.5 text-xs text-[#575751] z-10">
+            <span className="font-medium text-[#B45309]">五连抽词试炼</span>
+            <span aria-hidden="true">·</span>
+            <span className="font-mono-tabular">
+              第 {activeCardIndex + 1} / {totalCards} 张手牌
+            </span>
+          </div>
+        )}
+
+        {/* Left-pillar anchored collector card stack */}
         <div
-          ref={stackRef}
-          style={{
-            perspective: '1200px',
-            perspectiveOrigin: '50% 34%',
-          }}
-          className="relative w-[min(92vw,540px)] h-[clamp(280px,42dvh,340px)] -mt-20 sm:-mt-24 preserve-3d"
+          ref={cardStackRef}
+          key={shouldShake ? `shake-${impactSignal?.id}` : 'steady'}
+          className={`relative w-[min(86vw,500px)] h-[clamp(352px,58dvh,474px)] book-perspective preserve-3d ${
+            shouldShake ? 'animate-impact-shake' : ''
+          }`}
         >
-          {cards.map((card, index) => (
-            <div
-              key={card.id}
-              ref={(el) => {
-                cardHandlesRef.current[index].wrapper = el;
-              }}
-              data-testid={`word-card-${index}`}
-              data-wordcard-index={index}
-              style={{
-                transformOrigin: '50% 0%',
-              }}
-              className="absolute inset-0 bg-[#FFFFFF] border border-[#DEDED8] rounded-xl shadow-[0_14px_34px_-16px_rgba(20,20,19,0.18)] overflow-hidden flex flex-col justify-between p-6 sm:p-8 will-change-transform"
-            >
-              {/* Top metadata row */}
-              <div className="flex items-center justify-between gap-4 text-xs text-[#64645E] pb-3 border-b border-[#ECECE7]">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono-tabular font-medium text-[#1E3A8A]">
-                    {card.index} / {String(totalCards).padStart(2, '0')}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{card.partOfSpeech}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="truncate">{card.domain}</span>
-                </div>
-                <span className="font-mono-tabular text-[11px] hidden sm:inline shrink-0">
-                  {card.etymology}
-                </span>
-              </div>
+          {/* Invisible stationary left vertical pillar axis */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-3 bottom-3 w-px bg-[#141413]/10 z-0"
+          />
 
-              {/* Central vocabulary focal anchor */}
-              <div className="my-auto py-3">
-                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                  <h2 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-[#141413]">
-                    {card.word}
-                  </h2>
-                  {card.phonetic && (
-                    <span className="font-mono-tabular text-sm text-[#1E3A8A]">
-                      {card.phonetic}
-                    </span>
-                  )}
-                </div>
+          {cards.map((card, i) => {
+            const status = getWordStatus(progress, card.id);
+            const isMasked = progress.recallMask && !revealedIds[card.id];
+            const cleanedDef = cleanDefinition(card.definition);
+            const showSynonym =
+              card.synonym &&
+              card.synonym.trim() !== '' &&
+              card.synonym.trim() !== cleanedDef;
+            const exampleSegments = highlightWordSegments(card.example, card.word);
 
-                <p className="text-sm sm:text-[15px] leading-relaxed text-[#2D2D2A] mt-3 sm:mt-4 max-w-prose">
-                  {card.definition}
-                </p>
-              </div>
+            // Staggered Yu-Gi-Oh card deal animation on the visible fan cards
+            const dealOffset = i - clampedInitial;
+            const shouldAnimateDeal =
+              dealingActive && dealOffset >= 0 && dealOffset < 5;
 
-              {/* Example & bottom edge (peeks cleanly when card is tilted behind front card) */}
-              <div className="pt-3.5 border-t border-[#ECECE7] flex flex-col gap-1.5">
-                <p className="font-display italic text-[17px] sm:text-lg leading-snug text-[#4A4A45]">
-                  “{card.example}”
-                </p>
-                <div className="flex items-center justify-between text-[11px] text-[#64645E] pt-0.5">
-                  <span>{card.synonym}</span>
-                  <span className="font-mono-tabular">{card.word}</span>
-                </div>
-              </div>
-
-              {/* Subtle ambient depth shade overlay when card recedes behind front card */}
+            return (
               <div
+                key={`${dealEpoch}-${card.id}`}
                 ref={(el) => {
-                  cardHandlesRef.current[index].shade = el;
+                  if (!handlesRef.current[i]) {
+                    handlesRef.current[i] = {
+                      wrapper: el,
+                      shade: null,
+                      highlight: null,
+                      actions: null,
+                    };
+                  } else {
+                    handlesRef.current[i]!.wrapper = el;
+                  }
                 }}
-                className="pointer-events-none absolute inset-0 bg-[#141413] opacity-0"
-              />
-            </div>
-          ))}
+                data-testid={`wordlist-card-${i}`}
+                aria-hidden={i !== activeCardIndex}
+                style={{
+                  transformOrigin: '0% 50%',
+                  display:
+                    i <= clampedInitial + 4 && i >= clampedInitial - 1
+                      ? 'block'
+                      : 'none',
+                }}
+                className="absolute inset-0 will-change-transform preserve-3d"
+              >
+                {/* Inner collector card shell (runs deal-in entrance without fighting wrapper's 3D physics transform) */}
+                <div
+                  style={
+                    shouldAnimateDeal
+                      ? { animationDelay: `${dealOffset * 65}ms` }
+                      : undefined
+                  }
+                  className={`relative w-full h-full rounded-r-xl rounded-l-[4px] bg-[#FFFFFF] border ${
+                    status === 'mastered'
+                      ? 'border-[#1E3A8A]/45'
+                      : status === 'learning'
+                        ? 'border-[#9A3412]/45'
+                        : 'border-[#CFCFC7]'
+                  } shadow-[10px_14px_34px_-16px_rgba(20,20,19,0.22)] overflow-hidden flex flex-col justify-between p-5 sm:p-7 ${
+                    shouldAnimateDeal ? 'animate-duel-deal' : ''
+                  }`}
+                >
+                  {/* Collector card inner archival frame & corner registration diamonds */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[7px] rounded-r-[8px] rounded-l-[2px] border border-[#ECECE7]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-[4px] right-[5px] text-[8px] leading-none ${
+                      status === 'mastered' ? 'text-[#1E3A8A]' : 'text-[#CFCFC7]'
+                    }`}
+                  >
+                    ◆
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute bottom-[4px] right-[5px] text-[8px] leading-none ${
+                      status === 'mastered' ? 'text-[#1E3A8A]' : 'text-[#CFCFC7]'
+                    }`}
+                  >
+                    ◆
+                  </span>
+
+                  {/* Left-edge stationary binding crease */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-[4px] bg-gradient-to-r from-[#141413]/14 to-transparent"
+                  />
+
+                  {/* Card Attribute Header: POS + Domain + Star Rank + Serial */}
+                  <div className="relative flex items-center justify-between gap-3 pb-3 border-b border-[#ECECE7]">
+                    <div className="flex items-center gap-2 text-xs text-[#64645E] min-w-0 truncate">
+                      <span className="font-mono-tabular text-[#1E3A8A] font-medium shrink-0">
+                        {card.partOfSpeech}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{card.domain}</span>
+                      {status !== 'unseen' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            className={`inline-flex items-center gap-1 font-medium shrink-0 ${
+                              status === 'mastered' ? 'text-[#1E3A8A]' : 'text-[#9A3412]'
+                            }`}
+                          >
+                            {status === 'mastered' ? (
+                              <>
+                                <Check className="w-3 h-3" aria-hidden="true" />
+                                <span>已掌握</span>
+                              </>
+                            ) : (
+                              <>
+                                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                                <span>待强化</span>
+                              </>
+                            )}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        aria-hidden="true"
+                        className={`text-[10px] tracking-widest ${
+                          status === 'mastered'
+                            ? 'text-[#B45309]'
+                            : status === 'learning'
+                              ? 'text-[#9A3412]/70'
+                              : 'text-[#D8D7D0]'
+                        }`}
+                      >
+                        {status === 'mastered' ? '★★★' : status === 'learning' ? '★☆☆' : '☆☆☆'}
+                      </span>
+                      <span className="font-mono-tabular text-xs font-medium text-[#64645E] whitespace-nowrap">
+                        {isChallengeHand
+                          ? `#${card.index}`
+                          : `${card.index} / ${String(totalCorpusCount).padStart(3, '0')}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Centerpiece Headword & Framed Card Lore Box */}
+                  <div className="relative my-auto py-3 min-h-0 flex flex-col justify-center">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <h2 className="font-display text-3xl sm:text-[42px] leading-[1.08] font-semibold tracking-tight text-[#141413]">
+                        {card.word}
+                      </h2>
+                      {card.phonetic && (
+                        <span className="font-mono-tabular text-xs sm:text-sm text-[#64645E]">
+                          {card.phonetic}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Framed Effect/Lore Box (Yu-Gi-Oh inspired clean editorial card text box) */}
+                    <div className="mt-3 sm:mt-4 rounded-md border border-[#E5E4DE] bg-[#FAF9F5]/80 p-3.5 sm:p-4">
+                      <div>
+                        {isMasked ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedIds((prev) => ({
+                                ...prev,
+                                [card.id]: true,
+                              }))
+                            }
+                            className="w-full text-left py-2 px-3 rounded border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] transition-colors flex items-center justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+                          >
+                            <span className="text-xs sm:text-sm text-[#575751]">
+                              默背遮罩中 · 先回忆中文释义，点击或按 Space 查看
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] shrink-0">
+                              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>显示</span>
+                            </span>
+                          </button>
+                        ) : (
+                          <p className="text-[15px] sm:text-base leading-relaxed font-medium text-[#141413]">
+                            {cleanedDef}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-2.5 pt-2.5 border-t border-[#E5E4DE]">
+                        <p className="font-display italic text-[15.5px] sm:text-[17.5px] leading-snug text-[#272724]">
+                          “
+                          {exampleSegments.map((seg, idx) =>
+                            seg.matched ? (
+                              <span
+                                key={idx}
+                                className="not-italic font-semibold text-[#1E3A8A] underline decoration-[#1E3A8A]/35 underline-offset-4"
+                              >
+                                {seg.text}
+                              </span>
+                            ) : (
+                              <React.Fragment key={idx}>{seg.text}</React.Fragment>
+                            )
+                          )}
+                          ”
+                        </p>
+
+                        {card.exampleZh && !isMasked && (
+                          <p className="text-xs sm:text-[13px] leading-relaxed text-[#575751] mt-1.5">
+                            {card.exampleZh}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card Footer Action Strip */}
+                  <div
+                    ref={(el) => {
+                      if (!handlesRef.current[i]) {
+                        handlesRef.current[i] = {
+                          wrapper: null,
+                          shade: null,
+                          highlight: null,
+                          actions: el,
+                        };
+                      } else {
+                        handlesRef.current[i]!.actions = el;
+                      }
+                    }}
+                    className="relative pt-3 border-t border-[#ECECE7] flex items-center justify-between gap-2.5"
+                  >
+                    <span className="hidden sm:inline text-[11px] text-[#64645E] truncate max-w-[140px]">
+                      {showSynonym ? `近义 · ${card.synonym}` : card.etymology}
+                    </span>
+
+                    <div className="flex items-center gap-2 ml-auto w-full sm:w-auto justify-end">
+                      <button
+                        type="button"
+                        onClick={() => onMarkWord(card.id, 'learning', true)}
+                        className={`min-h-[38px] px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                          status === 'learning'
+                            ? 'border-[#9A3412] bg-[#9A3412]/10 text-[#9A3412]'
+                            : 'border-[#DEDED8] bg-[#FAF9F5] text-[#4A4A45] hover:border-[#9A3412] hover:text-[#9A3412]'
+                        }`}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>再记一下</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onMarkWord(card.id, 'mastered', true)}
+                        className={`min-h-[38px] px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                          status === 'mastered'
+                            ? 'border-[#1E3A8A] bg-[#1E3A8A] text-[#FFFFFF]'
+                            : 'border-[#141413] bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] hover:border-[#1E3A8A]'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>已掌握</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Dynamic depth shading & right-edge highlight overlays */}
+                  <div
+                    ref={(el) => {
+                      if (!handlesRef.current[i]) {
+                        handlesRef.current[i] = {
+                          wrapper: null,
+                          shade: el,
+                          highlight: null,
+                          actions: null,
+                        };
+                      } else {
+                        handlesRef.current[i]!.shade = el;
+                      }
+                    }}
+                    className="pointer-events-none absolute inset-0 bg-[#141413] opacity-0"
+                  />
+                  <div
+                    ref={(el) => {
+                      if (!handlesRef.current[i]) {
+                        handlesRef.current[i] = {
+                          wrapper: null,
+                          shade: null,
+                          highlight: el,
+                          actions: null,
+                        };
+                      } else {
+                        handlesRef.current[i]!.highlight = el;
+                      }
+                    }}
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-l from-white/60 via-white/15 to-transparent opacity-0"
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     );

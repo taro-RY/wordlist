@@ -1,0 +1,495 @@
+import { WordCardSpec } from '../data/wordlist';
+
+export type WordMasteryStatus = 'unseen' | 'learning' | 'mastered';
+export type DeckFilterMode = 'all' | 'unmastered' | 'learning' | 'mastered';
+export type ImpactTier = 'none' | 'breakthrough' | 'combo' | 'milestone';
+
+export interface WordRecord {
+  status: WordMasteryStatus;
+  reviews: number;
+  lastReviewedAt: number;
+}
+
+export interface LearningProgressState {
+  records: Record<string, WordRecord>;
+  xp: number;
+  streak: number;
+  bestStreak: number;
+  dailyDate: string;
+  dailyReviewedCount: number;
+  dailyGoal: number;
+  soundEnabled: boolean;
+  recallMask: boolean;
+}
+
+export interface LearningOutcomeEvent {
+  id: number;
+  wordId: string;
+  action: 'mastered' | 'learning' | 'reset';
+  xpDelta: number;
+  newStreak: number;
+  milestoneUnlocked: string | null;
+  impactTier: ImpactTier;
+  impactLabel: string | null;
+}
+
+export interface StudyStatsSummary {
+  totalWords: number;
+  masteredCount: number;
+  learningCount: number;
+  unseenCount: number;
+  masteryPercent: number;
+  rankTitle: string;
+  nextRankThreshold: number | null;
+}
+
+export interface FolioSessionSpec {
+  id: string;
+  number: string;
+  title: string;
+  subtitle: string;
+  cards: WordCardSpec[];
+  isReviewQueue?: boolean;
+}
+
+export const STORAGE_KEY = 'lexis_folio_learning_progress_v1';
+export const DEFAULT_DAILY_GOAL = 20;
+export const FOLIO_SESSION_SIZE = 15;
+export const HAND_DRAW_COUNT = 5;
+
+export interface RankTier {
+  minMastered: number;
+  title: string;
+}
+
+export const RANK_TIERS: RankTier[] = [
+  { minMastered: 0, title: '初启卷' },
+  { minMastered: 10, title: '拾穗者' },
+  { minMastered: 30, title: '熟稔境' },
+  { minMastered: 75, title: '通览册' },
+  { minMastered: 140, title: '博识录' },
+  { minMastered: 200, title: '全卷通' },
+];
+
+export function getLocalDateKey(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function cleanDefinition(raw: string): string {
+  return raw
+    .replace(/\s*\bundefined\b\s*$/i, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export function createInitialLearningState(
+  nowMs: number = Date.now()
+): LearningProgressState {
+  return {
+    records: {},
+    xp: 0,
+    streak: 0,
+    bestStreak: 0,
+    dailyDate: getLocalDateKey(nowMs),
+    dailyReviewedCount: 0,
+    dailyGoal: DEFAULT_DAILY_GOAL,
+    soundEnabled: true,
+    recallMask: false,
+  };
+}
+
+export function normalizeDailyBucket(
+  state: LearningProgressState,
+  nowMs: number = Date.now()
+): LearningProgressState {
+  const today = getLocalDateKey(nowMs);
+  if (state.dailyDate === today) return state;
+  return {
+    ...state,
+    dailyDate: today,
+    dailyReviewedCount: 0,
+  };
+}
+
+export function getWordStatus(
+  state: LearningProgressState,
+  wordId: string
+): WordMasteryStatus {
+  return state.records[wordId]?.status ?? 'unseen';
+}
+
+export function getRankForMasteredCount(masteredCount: number): {
+  title: string;
+  nextThreshold: number | null;
+} {
+  let current = RANK_TIERS[0];
+  let next: RankTier | null = RANK_TIERS[1] ?? null;
+
+  for (let i = 0; i < RANK_TIERS.length; i++) {
+    if (masteredCount >= RANK_TIERS[i].minMastered) {
+      current = RANK_TIERS[i];
+      next = RANK_TIERS[i + 1] ?? null;
+    }
+  }
+
+  return {
+    title: current.title,
+    nextThreshold: next ? next.minMastered : null,
+  };
+}
+
+export function computeStudyStats(
+  state: LearningProgressState,
+  words: WordCardSpec[]
+): StudyStatsSummary {
+  let masteredCount = 0;
+  let learningCount = 0;
+  let unseenCount = 0;
+
+  for (const w of words) {
+    const status = getWordStatus(state, w.id);
+    if (status === 'mastered') masteredCount++;
+    else if (status === 'learning') learningCount++;
+    else unseenCount++;
+  }
+
+  const totalWords = words.length;
+  const masteryPercent =
+    totalWords > 0 ? Math.round((masteredCount / totalWords) * 100) : 0;
+  const rank = getRankForMasteredCount(masteredCount);
+
+  return {
+    totalWords,
+    masteredCount,
+    learningCount,
+    unseenCount,
+    masteryPercent,
+    rankTitle: rank.title,
+    nextRankThreshold: rank.nextThreshold,
+  };
+}
+
+export function recordWordReview(
+  rawState: LearningProgressState,
+  wordId: string,
+  targetStatus: WordMasteryStatus,
+  allWords: WordCardSpec[],
+  nowMs: number = Date.now()
+): { nextState: LearningProgressState; event: LearningOutcomeEvent } {
+  const base = normalizeDailyBucket(rawState, nowMs);
+  const prevRecord = base.records[wordId];
+  const prevStatus: WordMasteryStatus = prevRecord?.status ?? 'unseen';
+
+  if (targetStatus === 'unseen') {
+    const nextRecords = { ...base.records };
+    delete nextRecords[wordId];
+    return {
+      nextState: {
+        ...base,
+        records: nextRecords,
+      },
+      event: {
+        id: nowMs,
+        wordId,
+        action: 'reset',
+        xpDelta: 0,
+        newStreak: base.streak,
+        milestoneUnlocked: null,
+        impactTier: 'none',
+        impactLabel: null,
+      },
+    };
+  }
+
+  const prevMasteredTotal = allWords.reduce(
+    (acc, w) => (getWordStatus(base, w.id) === 'mastered' ? acc + 1 : acc),
+    0
+  );
+  const prevRank = getRankForMasteredCount(prevMasteredTotal).title;
+
+  const isFirstReviewTodayOrNew =
+    prevStatus !== targetStatus ||
+    !prevRecord ||
+    nowMs - prevRecord.lastReviewedAt > 5000;
+
+  let xpDelta = 0;
+  let newStreak = base.streak;
+
+  if (targetStatus === 'mastered') {
+    newStreak = base.streak + 1;
+    const comboBonus = Math.min(15, (newStreak - 1) * 2);
+    const redemptionBonus = prevStatus === 'learning' ? 8 : 0;
+    xpDelta = (prevStatus === 'mastered' ? 4 : 10 + comboBonus) + redemptionBonus;
+  } else {
+    newStreak = 0;
+    xpDelta = isFirstReviewTodayOrNew ? 3 : 0;
+  }
+
+  const nextBestStreak = Math.max(base.bestStreak, newStreak);
+  const nextDailyCount =
+    base.dailyReviewedCount + (isFirstReviewTodayOrNew ? 1 : 0);
+  const nextRecords: Record<string, WordRecord> = {
+    ...base.records,
+    [wordId]: {
+      status: targetStatus,
+      reviews: (prevRecord?.reviews ?? 0) + 1,
+      lastReviewedAt: nowMs,
+    },
+  };
+
+  const nextState: LearningProgressState = {
+    ...base,
+    records: nextRecords,
+    xp: base.xp + xpDelta,
+    streak: newStreak,
+    bestStreak: nextBestStreak,
+    dailyReviewedCount: nextDailyCount,
+  };
+
+  const nextMasteredTotal = allWords.reduce(
+    (acc, w) => (getWordStatus(nextState, w.id) === 'mastered' ? acc + 1 : acc),
+    0
+  );
+  const nextRank = getRankForMasteredCount(nextMasteredTotal).title;
+  const hitDailyGoal =
+    base.dailyReviewedCount < base.dailyGoal && nextDailyCount >= base.dailyGoal;
+
+  const milestoneUnlocked =
+    nextRank !== prevRank
+      ? nextRank
+      : hitDailyGoal
+        ? `今日目标达成 (${base.dailyGoal})`
+        : null;
+
+  // Selective Impact Juice: NEVER trigger on every routine click — only on
+  // rank/goal milestones, conquering a 'learning' word, or 3x combo hits!
+  let impactTier: ImpactTier = 'none';
+  let impactLabel: string | null = null;
+
+  if (targetStatus === 'mastered') {
+    if (milestoneUnlocked) {
+      impactTier = 'milestone';
+      impactLabel = milestoneUnlocked;
+    } else if (prevStatus === 'learning') {
+      impactTier = 'breakthrough';
+      impactLabel = '攻克顽词';
+    } else if (newStreak >= 3 && newStreak % 3 === 0) {
+      impactTier = 'combo';
+      impactLabel = `连击 ×${newStreak}`;
+    }
+  }
+
+  return {
+    nextState,
+    event: {
+      id: nowMs,
+      wordId,
+      action: targetStatus,
+      xpDelta,
+      newStreak,
+      milestoneUnlocked,
+      impactTier,
+      impactLabel,
+    },
+  };
+}
+
+export function drawChallengeHand(
+  words: WordCardSpec[],
+  state: LearningProgressState,
+  count: number = HAND_DRAW_COUNT,
+  rng: () => number = Math.random
+): WordCardSpec[] {
+  if (words.length === 0 || count <= 0) return [];
+
+  const shuffle = <T,>(arr: T[]): T[] => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+
+  const learningBucket = shuffle(
+    words.filter((w) => getWordStatus(state, w.id) === 'learning')
+  );
+  const unseenBucket = shuffle(
+    words.filter((w) => getWordStatus(state, w.id) === 'unseen')
+  );
+  const masteredBucket = shuffle(
+    words.filter((w) => getWordStatus(state, w.id) === 'mastered')
+  );
+
+  return [...learningBucket, ...unseenBucket, ...masteredBucket].slice(
+    0,
+    Math.min(count, words.length)
+  );
+}
+
+export function recordHandClearBonus(
+  state: LearningProgressState,
+  handSize: number,
+  nowMs: number = Date.now()
+): { nextState: LearningProgressState; event: LearningOutcomeEvent } {
+  const bonusXp = Math.max(15, handSize * 5);
+  const nextState: LearningProgressState = {
+    ...state,
+    xp: state.xp + bonusXp,
+  };
+  return {
+    nextState,
+    event: {
+      id: nowMs,
+      wordId: 'hand-clear',
+      action: 'mastered',
+      xpDelta: bonusXp,
+      newStreak: state.streak,
+      milestoneUnlocked: `${handSize} 连抽通关`,
+      impactTier: 'milestone',
+      impactLabel: `${handSize} 连抽通关`,
+    },
+  };
+}
+
+export function filterWordsByMode(
+  words: WordCardSpec[],
+  state: LearningProgressState,
+  filter: DeckFilterMode
+): WordCardSpec[] {
+  if (filter === 'all') return words;
+  return words.filter((w) => {
+    const status = getWordStatus(state, w.id);
+    if (filter === 'unmastered') return status !== 'mastered';
+    return status === filter;
+  });
+}
+
+export function buildFolioSessions(
+  words: WordCardSpec[],
+  state: LearningProgressState,
+  sessionSize: number = FOLIO_SESSION_SIZE
+): FolioSessionSpec[] {
+  const sessions: FolioSessionSpec[] = [];
+
+  const reviewCards = words.filter(
+    (w) => getWordStatus(state, w.id) === 'learning'
+  );
+  if (reviewCards.length > 0) {
+    sessions.push({
+      id: 'review-queue',
+      number: '★',
+      title: '待强化复习本',
+      subtitle: `${reviewCards.length} 个标记待加强的生词`,
+      cards: reviewCards,
+      isReviewQueue: true,
+    });
+  }
+
+  const size = Math.max(1, sessionSize);
+  for (let start = 0; start < words.length; start += size) {
+    const slice = words.slice(start, start + size);
+    const first = slice[0];
+    const last = slice[slice.length - 1];
+    const batchNum = String(Math.floor(start / size) + 1).padStart(2, '0');
+    const firstLetter = first.word.charAt(0).toUpperCase();
+    const lastLetter = last.word.charAt(0).toUpperCase();
+    const letterSpan =
+      firstLetter === lastLetter ? firstLetter : `${firstLetter}–${lastLetter}`;
+
+    sessions.push({
+      id: `session-${batchNum}`,
+      number: batchNum,
+      title: `卷 ${batchNum} · ${letterSpan}`,
+      subtitle: `${first.index} — ${last.index} · ${slice.length} 词`,
+      cards: slice,
+    });
+  }
+
+  return sessions;
+}
+
+export function highlightWordSegments(
+  sentence: string,
+  targetWord: string
+): Array<{ text: string; matched: boolean }> {
+  const cleanTarget = targetWord.trim();
+  if (!cleanTarget || !sentence) {
+    return [{ text: sentence, matched: false }];
+  }
+  const escaped = cleanTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(\\b${escaped}(?:s|es|ed|ing|d|er|ly)?\\b)`, 'gi');
+  const parts = sentence.split(regex);
+  if (parts.length === 1) {
+    return [{ text: sentence, matched: false }];
+  }
+  return parts
+    .filter((p) => p.length > 0)
+    .map((part, idx) => ({
+      text: part,
+      matched:
+        idx % 2 === 1 ||
+        new RegExp(`^${escaped}(?:s|es|ed|ing|d|er|ly)?$`, 'i').test(part),
+    }));
+}
+
+export function loadLearningProgress(
+  nowMs: number = Date.now()
+): LearningProgressState {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return createInitialLearningState(nowMs);
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialLearningState(nowMs);
+    const parsed = JSON.parse(raw) as Partial<LearningProgressState>;
+    const base = createInitialLearningState(nowMs);
+    const merged: LearningProgressState = {
+      ...base,
+      ...parsed,
+      records:
+        parsed.records && typeof parsed.records === 'object'
+          ? parsed.records
+          : {},
+      xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? parsed.xp : 0,
+      streak:
+        typeof parsed.streak === 'number' && Number.isFinite(parsed.streak)
+          ? parsed.streak
+          : 0,
+      bestStreak:
+        typeof parsed.bestStreak === 'number' &&
+        Number.isFinite(parsed.bestStreak)
+          ? parsed.bestStreak
+          : 0,
+      dailyReviewedCount:
+        typeof parsed.dailyReviewedCount === 'number' &&
+        Number.isFinite(parsed.dailyReviewedCount)
+          ? parsed.dailyReviewedCount
+          : 0,
+      dailyGoal:
+        typeof parsed.dailyGoal === 'number' && parsed.dailyGoal > 0
+          ? parsed.dailyGoal
+          : DEFAULT_DAILY_GOAL,
+      soundEnabled:
+        typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      recallMask:
+        typeof parsed.recallMask === 'boolean' ? parsed.recallMask : false,
+    };
+    return normalizeDailyBucket(merged, nowMs);
+  } catch {
+    return createInitialLearningState(nowMs);
+  }
+}
+
+export function saveLearningProgress(state: LearningProgressState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}

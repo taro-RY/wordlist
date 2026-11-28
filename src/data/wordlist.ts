@@ -10,7 +10,7 @@ export interface WordCardSpec {
   etymology: string;
   definition: string;
   example: string;
-  exampleZh: string;
+  exampleZh?: string;
   synonym: string;
 }
 

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useImperativeHandle, useRef } from 'react';
-import { PlateSpec } from '../data/plates';
+import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Check, Eye, RotateCcw } from 'lucide-react';
 import {
   applyWheelDelta,
   beginDrag,
@@ -13,7 +13,15 @@ import {
   stepPhysics,
   updateDrag,
 } from '../physics/bookFlipPhysics';
+import {
+  cleanDefinition,
+  FolioSessionSpec,
+  getWordStatus,
+  LearningProgressState,
+  WordMasteryStatus,
+} from '../state/learningProgress';
 import { BookLeaf, LeafElementHandles } from './BookLeaf';
+import { ImpactFxOverlay, ImpactSignal } from './ImpactFxOverlay';
 
 export interface BookDeckHandle {
   stepBy: (delta: number) => void;
@@ -22,35 +30,67 @@ export interface BookDeckHandle {
 }
 
 interface BookFolioDeckProps {
-  plates: PlateSpec[];
+  sessions: FolioSessionSpec[];
+  activeSessionIndex: number;
   initialPage: number;
   feel: FeelPreset;
   disabled?: boolean;
+  progress: LearningProgressState;
+  impactSignal: ImpactSignal | null;
   onPageChange: (page: number) => void;
+  onSelectSession: (sessionIndex: number) => void;
+  onMarkWord: (wordId: string, status: WordMasteryStatus, advanceNext?: boolean) => void;
 }
 
 export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps>(
-  ({ plates, initialPage, feel, disabled = false, onPageChange }, ref) => {
-    const totalLeaves = plates.length;
+  (
+    {
+      sessions,
+      activeSessionIndex,
+      initialPage,
+      feel,
+      disabled = false,
+      progress,
+      impactSignal,
+      onPageChange,
+      onSelectSession,
+      onMarkWord,
+    },
+    ref
+  ) => {
+    const safeSessionIndex = Math.min(
+      Math.max(0, activeSessionIndex),
+      Math.max(0, sessions.length - 1)
+    );
+    const activeSession = sessions[safeSessionIndex];
+    const cards = activeSession?.cards ?? [];
+    const totalLeaves = cards.length;
+
     const stageRef = useRef<HTMLDivElement | null>(null);
     const leafStageRef = useRef<HTMLDivElement | null>(null);
-    const leafHandlesRef = useRef<Array<LeafElementHandles | null>>(
-      Array(totalLeaves).fill(null)
-    );
+    const insideCoverActionsRef = useRef<HTMLDivElement | null>(null);
+    const leafHandlesRef = useRef<Array<LeafElementHandles | null>>([]);
     const lowerEdgeRef = useRef<HTMLDivElement | null>(null);
     const upperEdgeRef = useRef<HTMLDivElement | null>(null);
 
     const physicsRef = useRef(
-      createInitialPhysicsState(totalLeaves, initialPage, feel)
+      createInitialPhysicsState(totalLeaves, Math.min(initialPage, totalLeaves), feel)
     );
     const rafIdRef = useRef<number | null>(null);
     const lastFrameMsRef = useRef<number | null>(null);
-    const lastReportedPageRef = useRef<number>(initialPage);
+    const lastReportedPageRef = useRef<number>(Math.min(initialPage, totalLeaves));
     const activePointerIdRef = useRef<number | null>(null);
+    const isSinglePageSwipeRef = useRef<boolean>(false);
+
+    const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+    const [activePage, setActivePage] = useState<number>(
+      Math.min(initialPage, totalLeaves)
+    );
 
     const applyKinematicsToDom = useCallback(() => {
       const state = physicsRef.current;
       const p = state.progress;
+      const topVersoIndex = Math.round(p) - 1;
 
       for (let i = 0; i < totalLeaves; i++) {
         const handles = leafHandlesRef.current[i];
@@ -74,18 +114,26 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
         if (handles.underlayShadow) {
           handles.underlayShadow.style.opacity = k.underlayShadowOpacity.toFixed(3);
         }
+        if (handles.versoActions) {
+          handles.versoActions.style.pointerEvents =
+            k.angleDeg > 95 && i === topVersoIndex ? 'auto' : 'none';
+        }
       }
 
-      // Dynamic stacked paper thickness edges
+      if (insideCoverActionsRef.current) {
+        insideCoverActionsRef.current.style.pointerEvents =
+          Math.round(p) === 0 ? 'auto' : 'none';
+      }
+
       const remainingLower = Math.max(0, totalLeaves - p);
       const accumulatedUpper = Math.max(0, p);
       if (lowerEdgeRef.current) {
-        const px = Math.min(10, remainingLower * 1.35);
+        const px = Math.min(10, remainingLower * 0.9);
         lowerEdgeRef.current.style.height = `${px.toFixed(1)}px`;
         lowerEdgeRef.current.style.opacity = remainingLower > 0.05 ? '1' : '0';
       }
       if (upperEdgeRef.current) {
-        const px = Math.min(10, accumulatedUpper * 1.35);
+        const px = Math.min(10, accumulatedUpper * 0.9);
         upperEdgeRef.current.style.height = `${px.toFixed(1)}px`;
         upperEdgeRef.current.style.opacity = accumulatedUpper > 0.05 ? '1' : '0';
       }
@@ -99,6 +147,7 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
 
       if (discretePage !== lastReportedPageRef.current) {
         lastReportedPageRef.current = discretePage;
+        setActivePage(discretePage);
         onPageChange(discretePage);
       }
     }, [onPageChange, totalLeaves]);
@@ -135,6 +184,19 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
       },
       []
     );
+
+    useEffect(() => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      leafHandlesRef.current = Array(totalLeaves).fill(null);
+      const bounded = Math.min(Math.max(0, initialPage), totalLeaves);
+      physicsRef.current = createInitialPhysicsState(totalLeaves, bounded, feel);
+      lastReportedPageRef.current = bounded;
+      setActivePage(bounded);
+      applyKinematicsToDom();
+    }, [activeSession?.id, totalLeaves, applyKinematicsToDom]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useImperativeHandle(
       ref,
@@ -180,7 +242,6 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
       [applyKinematicsToDom, startLoop]
     );
 
-    // Sync initial DOM kinematics and clean up animation frame on unmount
     useEffect(() => {
       applyKinematicsToDom();
       return () => {
@@ -191,15 +252,12 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
       };
     }, [applyKinematicsToDom]);
 
-    // Sync feel prop changes
     useEffect(() => {
       physicsRef.current = setPhysicsFeel(physicsRef.current, feel);
     }, [feel]);
 
-    // Window-level non-passive wheel listener so trackpad/mouse wheel works anywhere on screen
     useEffect(() => {
       if (disabled) return;
-
       const handleWheel = (e: WheelEvent) => {
         e.preventDefault();
         physicsRef.current = applyWheelDelta(
@@ -210,20 +268,45 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
         );
         startLoop();
       };
-
       window.addEventListener('wheel', handleWheel, { passive: false });
-      return () => {
-        window.removeEventListener('wheel', handleWheel);
-      };
+      return () => window.removeEventListener('wheel', handleWheel);
     }, [disabled, startLoop]);
 
+    // Space reveals mask, 1 marks learning, 2 marks mastered on the current spread word (`cards[activePage]`)
+    useEffect(() => {
+      if (disabled || totalLeaves === 0) return;
+      const handleFolioKeys = (e: KeyboardEvent) => {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        const currentCard = cards[activePage];
+        if (!currentCard) return;
+
+        if (e.code === 'Space' && progress.recallMask) {
+          e.preventDefault();
+          setRevealedIds((prev) => ({
+            ...prev,
+            [currentCard.id]: !prev[currentCard.id],
+          }));
+        } else if (e.key === '1') {
+          e.preventDefault();
+          onMarkWord(currentCard.id, 'learning', true);
+        } else if (e.key === '2') {
+          e.preventDefault();
+          onMarkWord(currentCard.id, 'mastered', true);
+        }
+      };
+      window.addEventListener('keydown', handleFolioKeys);
+      return () => window.removeEventListener('keydown', handleFolioKeys);
+    }, [activePage, cards, disabled, onMarkWord, progress.recallMask, totalLeaves]);
+
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-      // Allow interactive buttons inside covers/boards to receive clicks normally
       const target = e.target as HTMLElement | null;
-      if (target && target.closest('button, a')) return;
+      if (target && target.closest('button, a, select')) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
 
       activePointerIdRef.current = e.pointerId;
+      isSinglePageSwipeRef.current =
+        e.pointerType === 'touch' || window.innerWidth < 768;
       e.currentTarget.setPointerCapture(e.pointerId);
       physicsRef.current = beginDrag(
         physicsRef.current,
@@ -241,7 +324,8 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
         physicsRef.current,
         e.clientY,
         performance.now(),
-        dragPxPerPage
+        dragPxPerPage,
+        { singlePage: isSinglePageSwipeRef.current }
       );
       applyKinematicsToDom();
     };
@@ -252,16 +336,37 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
-      physicsRef.current = endDrag(physicsRef.current, performance.now());
+      physicsRef.current = endDrag(physicsRef.current, performance.now(), {
+        singlePage: isSinglePageSwipeRef.current,
+      });
       startLoop();
     };
+
+    const firstCard = cards[0];
+    const firstCardStatus = firstCard
+      ? getWordStatus(progress, firstCard.id)
+      : 'unseen';
+    const firstDef = firstCard ? cleanDefinition(firstCard.definition) : '';
+    const isFirstMasked = Boolean(
+      firstCard && progress.recallMask && !revealedIds[firstCard.id]
+    );
+
+    const sessionMastered = cards.filter(
+      (c) => getWordStatus(progress, c.id) === 'mastered'
+    ).length;
+    const sessionLearning = cards.filter(
+      (c) => getWordStatus(progress, c.id) === 'learning'
+    ).length;
+
+    const hasNextSession = safeSessionIndex < sessions.length - 1;
+    const shouldShake = Boolean(impactSignal && impactSignal.tier !== 'none');
 
     return (
       <div
         ref={stageRef}
         data-testid="folio-stage"
-        data-progress={initialPage.toFixed(3)}
-        data-current-page={String(initialPage)}
+        data-progress={String(Math.min(initialPage, totalLeaves))}
+        data-current-page={String(Math.min(initialPage, totalLeaves))}
         data-mode="idle"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -269,80 +374,159 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
         onPointerCancel={finishDrag}
         className="relative flex-1 w-full flex items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing px-4 py-3"
       >
-        {/* Open Book Spread Frame */}
+        <ImpactFxOverlay signal={impactSignal} />
+
+        {/* Open Top-Hinged Matched Bilingual Spread */}
         <div
-          className="relative w-[min(92vw,580px)]"
+          key={shouldShake ? `shake-${impactSignal?.id}` : 'steady'}
+          className={`relative w-[min(92vw,580px)] ${
+            shouldShake ? 'animate-impact-shake' : ''
+          }`}
           style={{
-            height: 'calc(clamp(236px, 36dvh, 324px) * 2)',
+            height: 'calc(clamp(232px, 34dvh, 306px) * 2)',
           }}
         >
-          {/* UPPER HALF: Static Inside Front Cover + Upper Stacked Paper Edges */}
-          <div className="absolute left-0 top-0 w-full h-1/2 pointer-events-none">
-            {/* Upper paper thickness edge */}
+          {/* UPPER HALF: Static Inside Front Cover (Matches cards[0] on Bottom Leaf 0!) */}
+          <div className="absolute left-0 top-0 w-full h-1/2">
             <div
               ref={upperEdgeRef}
               style={{ height: '0px', opacity: 0 }}
-              className="absolute -top-[9px] left-1.5 right-1.5 rounded-t-xl bg-[repeating-linear-gradient(to_bottom,#FAF9F5_0px,#FAF9F5_1.5px,#D8D7D0_1.5px,#D8D7D0_3px)] border-x border-t border-[#CFCFC7] transition-none"
+              className="pointer-events-none absolute -top-[9px] left-1.5 right-1.5 rounded-t-xl bg-[repeating-linear-gradient(to_bottom,#FAF9F5_0px,#FAF9F5_1.5px,#D8D7D0_1.5px,#D8D7D0_3px)] border-x border-t border-[#CFCFC7]"
             />
-            <div className="w-full h-full bg-[#EAE9E4] border border-[#DEDED8] rounded-t-xl rounded-b-none p-5 sm:p-7 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-[#64645E]">
-                <span className="font-mono-tabular">Folia Monograph · Ed. IV</span>
-                <span className="font-mono-tabular">2026 Archive</span>
-              </div>
+            {firstCard ? (
+              <div className="w-full h-full bg-[#FAF9F5] border border-[#DEDED8] rounded-t-xl rounded-b-none px-5 py-4 sm:px-7 sm:py-5 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-3 text-xs text-[#64645E] pb-2 border-b border-[#E5E4DE]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono-tabular text-[#1E3A8A] font-medium shrink-0">
+                      #{firstCard.index} · {firstCard.word}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate">中文释义与打卡</span>
+                  </div>
+                  {firstCard.synonym && firstCard.synonym.trim() !== firstDef && (
+                    <span className="hidden sm:inline truncate max-w-[160px]">
+                      近义 · {firstCard.synonym}
+                    </span>
+                  )}
+                </div>
 
-              <div className="max-w-sm">
-                <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413] tracking-tight text-balance">
-                  Studies in Structure, Light &amp; Material Weight
-                </h1>
-                <p className="text-xs sm:text-[13px] leading-relaxed text-[#575751] mt-2">
-                  Eight architectural specimens bound along a stationary top spine.
-                  Swipe upward to turn each leaf over the hinge; swipe down to return.
-                </p>
-              </div>
+                <div className="my-auto py-2 min-h-0">
+                  {isFirstMasked ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRevealedIds((prev) => ({
+                          ...prev,
+                          [firstCard.id]: true,
+                        }))
+                      }
+                      className="w-full text-left py-3 px-4 rounded-md border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <span className="text-xs sm:text-sm text-[#575751]">
+                        默背遮罩中 · 先看下方英文例句回忆，点击或按 Space 显示释义
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1E3A8A] shrink-0">
+                        <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>显示</span>
+                      </span>
+                    </button>
+                  ) : (
+                    <>
+                      <p className="text-lg sm:text-xl font-semibold text-[#141413] leading-snug">
+                        {firstDef}
+                      </p>
+                      {firstCard.exampleZh && (
+                        <p className="text-xs sm:text-[13.5px] leading-relaxed text-[#4A4A45] mt-2">
+                          {firstCard.exampleZh}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
 
-              <div className="flex items-center justify-between text-[11px] text-[#64645E] pt-3 border-t border-[#DEDED8]">
-                <span>Stationary top binding</span>
-                <span className="font-mono-tabular">8 Plates · Recto / Verso</span>
+                <div
+                  ref={insideCoverActionsRef}
+                  className="pt-2.5 border-t border-[#E5E4DE] flex items-center justify-between gap-3"
+                >
+                  <span className="hidden sm:inline text-[11px] text-[#64645E]">
+                    对应下方「{firstCard.word}」· 标记后自动翻下一词
+                  </span>
+
+                  <div className="flex items-center gap-2 ml-auto">
+                    <button
+                      type="button"
+                      onClick={() => onMarkWord(firstCard.id, 'learning', true)}
+                      className={`min-h-[36px] px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                        firstCardStatus === 'learning'
+                          ? 'border-[#9A3412] bg-[#9A3412]/10 text-[#9A3412]'
+                          : 'border-[#DEDED8] bg-[#FFFFFF] text-[#4A4A45] hover:border-[#9A3412] hover:text-[#9A3412]'
+                      }`}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>再记一下</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onMarkWord(firstCard.id, 'mastered', true)}
+                      className={`min-h-[36px] px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                        firstCardStatus === 'mastered'
+                          ? 'border-[#1E3A8A] bg-[#1E3A8A] text-[#FFFFFF]'
+                          : 'border-[#141413] bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] hover:border-[#1E3A8A]'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>已掌握</span>
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
+            ) : null}
           </div>
 
-          {/* LOWER HALF: Static Back Colophon Cover + Lower Stacked Paper Edges */}
+          {/* LOWER HALF: Static Back Cover (Session Complete Colophon Summary) */}
           <div className="absolute left-0 top-1/2 w-full h-1/2">
-            <div className="w-full h-full bg-[#EAE9E4] border border-[#DEDED8] rounded-b-xl rounded-t-none p-5 sm:p-7 flex flex-col justify-between">
+            <div className="w-full h-full bg-[#EAE9E4] border border-[#DEDED8] rounded-b-xl rounded-t-none p-5 sm:p-6 flex flex-col justify-between">
               <div className="flex items-center justify-between text-xs text-[#64645E] pt-1">
-                <span className="font-mono-tabular">Colophon · End of Folio</span>
-                <span className="font-mono-tabular">08 / 08</span>
+                <span className="font-mono-tabular">本卷小结 · Session Summary</span>
+                <span className="font-mono-tabular">
+                  {totalLeaves} / {totalLeaves}
+                </span>
               </div>
 
               <div>
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413]">
-                  End of Edition IV
+                  「{activeSession?.title}」翻阅完成
                 </h2>
-                <p className="text-xs sm:text-[13px] leading-relaxed text-[#575751] mt-2 max-w-sm">
-                  All eight plates have been turned over the top binding. Swipe
-                  downward to peel leaves back into place or reset to the opening plate.
+                <p className="text-xs sm:text-[13px] leading-relaxed text-[#575751] mt-1.5 max-w-md">
+                  本卷已掌握 {sessionMastered} 词，待强化 {sessionLearning} 词，当前累计 {progress.xp} XP（最佳连胜 ×{progress.bestStreak}）。
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-4 pt-3 border-t border-[#DEDED8]">
+              <div className="flex items-center justify-between gap-3 pt-2.5 border-t border-[#DEDED8]">
                 <button
                   type="button"
                   onClick={() => {
                     physicsRef.current = jumpToPage(physicsRef.current, 0);
                     startLoop();
                   }}
-                  className="min-h-[40px] px-4 py-2 text-xs font-medium bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] rounded-md transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+                  className="min-h-[38px] px-3.5 py-2 text-xs font-medium border border-[#CFCFC7] bg-[#FFFFFF] text-[#141413] hover:border-[#141413] rounded-md transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
                 >
-                  Return to Plate 01
+                  重温本卷第 1 词
                 </button>
-                <span className="font-mono-tabular text-[11px] text-[#64645E]">
-                  Folia Press
-                </span>
+
+                {hasNextSession && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectSession(safeSessionIndex + 1)}
+                    className="min-h-[38px] px-4 py-2 text-xs font-medium bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] rounded-md transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+                  >
+                    进入下一卷 →
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Lower paper stack thickness edge */}
             <div
               ref={lowerEdgeRef}
               style={{ height: '10px', opacity: 1 }}
@@ -350,23 +534,42 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
             />
           </div>
 
-          {/* 3D HINGED LEAF STAGE (origin locked to center horizontal spine) */}
+          {/* 3D HINGED LEAF STAGE */}
           <div
             ref={leafStageRef}
             className="absolute left-0 top-1/2 w-full h-1/2 book-perspective preserve-3d pointer-events-none"
           >
-            {plates.map((plate, index) => (
-              <BookLeaf
-                key={plate.id}
-                plate={plate}
-                index={index}
-                totalLeaves={totalLeaves}
-                registerHandles={registerHandles}
-              />
-            ))}
+            {cards.map((card, index) => {
+              const nextCard = cards[index + 1] ?? null;
+              return (
+                <BookLeaf
+                  key={`${activeSession.id}-${card.id}`}
+                  rectoCard={card}
+                  versoCard={nextCard}
+                  rectoStatus={getWordStatus(progress, card.id)}
+                  versoStatus={
+                    nextCard ? getWordStatus(progress, nextCard.id) : 'unseen'
+                  }
+                  index={index}
+                  totalLeaves={totalLeaves}
+                  sessionNumber={activeSession.number}
+                  recallMask={progress.recallMask}
+                  isVersoRevealed={Boolean(nextCard && revealedIds[nextCard.id])}
+                  onRevealVerso={(wordId) =>
+                    setRevealedIds((prev) => ({ ...prev, [wordId]: true }))
+                  }
+                  onMarkWord={onMarkWord}
+                  onJumpToStart={() => {
+                    physicsRef.current = jumpToPage(physicsRef.current, 0);
+                    startLoop();
+                  }}
+                  registerHandles={registerHandles}
+                />
+              );
+            })}
           </div>
 
-          {/* FIXED TOP HINGE ANCHORS (前端点 — stationary binding axis) */}
+          {/* FIXED TOP HINGE ANCHORS */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[2px] z-[200] flex items-center justify-between"

@@ -24,23 +24,26 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
   onNext,
   onChangeFeel,
 }) => {
-  const canPrev = currentIndex > 0;
-  const canNext = currentIndex < maxIndex;
+  const canPrev = totalCount > 0 && currentIndex > 0;
+  const canNext = totalCount > 0 && currentIndex < maxIndex;
 
+  const padWidth = viewMode === 'wordlist' ? 3 : 2;
   const pageDisplay =
-    viewMode === 'folio' && currentIndex >= totalCount
-      ? 'End'
-      : `${String(currentIndex + 1).padStart(viewMode === 'wordlist' ? 3 : 2, '0')} / ${String(
-          totalCount
-        ).padStart(viewMode === 'wordlist' ? 3 : 2, '0')}`;
+    totalCount === 0
+      ? '000 / 000'
+      : viewMode === 'folio' && currentIndex >= totalCount
+        ? '小结'
+        : `${String(currentIndex + 1).padStart(padWidth, '0')} / ${String(
+            totalCount
+          ).padStart(padWidth, '0')}`;
 
   return (
     <footer className="h-14 w-full border-t border-[#DEDED8] bg-[#F4F4F1]/95 px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0 z-30">
       {/* Left: Quiet interaction guidance */}
       <p className="hidden lg:block text-xs text-[#64645E] whitespace-nowrap">
         {viewMode === 'wordlist'
-          ? 'Swipe up or scroll to rotate cards · ↑ ↓ keys'
-          : 'Swipe up or scroll to turn pages · ↑ ↓ keys'}
+          ? '滑动或滚轮左轴翻页 · 1 再记 · 2 已掌握 · ↑ ↓ 切词'
+          : '向上滑动或滚轮翻页核对释义 · 1 再记 · 2 已掌握'}
       </p>
 
       {/* Center: Tactile page/card navigation */}
@@ -53,12 +56,12 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           className="min-h-[40px] px-3 sm:px-4 py-2 flex items-center gap-1.5 text-xs font-medium rounded-md border border-[#DEDED8] bg-[#FFFFFF] text-[#141413] hover:border-[#141413] disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
         >
           <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{viewMode === 'wordlist' ? 'Prev Word' : 'Flip Down'}</span>
+          <span>{viewMode === 'wordlist' ? '上一词' : '下翻一页'}</span>
         </button>
 
         <span
           data-testid="page-indicator"
-          className="font-mono-tabular text-xs font-medium text-[#141413] min-w-[60px] text-center"
+          className="font-mono-tabular text-xs font-medium text-[#141413] min-w-[68px] text-center whitespace-nowrap"
         >
           {pageDisplay}
         </span>
@@ -70,7 +73,7 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
           aria-label={viewMode === 'wordlist' ? 'Next word card' : 'Next page (flip up)'}
           className="min-h-[40px] px-3 sm:px-4 py-2 flex items-center gap-1.5 text-xs font-medium rounded-md border border-[#141413] bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] hover:border-[#1E3A8A] disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
         >
-          <span>{viewMode === 'wordlist' ? 'Next Word' : 'Flip Up'}</span>
+          <span>{viewMode === 'wordlist' ? '下一词' : '上翻核对'}</span>
           <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>

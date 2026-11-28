@@ -148,8 +148,8 @@ test('computeLeafKinematics keeps z-order strictly consistent and angles bounded
   assert.equal(atBoundary.angleDeg, 0);
 });
 
-test('computeWordlistCardKinematics keeps front card flat, behind cards progressively tilted inward, and continuity at 0', () => {
-  const total = 10;
+test('computeWordlistCardKinematics keeps front card flat, behind cards tilted inward around left pillar, and exiting card right edge forward', () => {
+  const total = 24;
   const front = computeWordlistCardKinematics(1, 1.0, total);
   const second = computeWordlistCardKinematics(2, 1.0, total);
   const third = computeWordlistCardKinematics(3, 1.0, total);
@@ -157,18 +157,43 @@ test('computeWordlistCardKinematics keeps front card flat, behind cards progress
 
   // Frontmost active card is completely upright face-on
   assert.equal(front.angleDeg, 0);
-  assert.equal(front.translateYPx, 0);
+  assert.equal(front.translateXPx, 0);
   assert.equal(front.translateZPx, 0);
   assert.equal(front.opacity, 1);
 
-  // Subsequent cards lean progressively inward around the pillar (more negative rotateX)
-  assert.ok(second.angleDeg < 0, 'Second card should tilt inward');
-  assert.ok(third.angleDeg < second.angleDeg, 'Third card should tilt inward more than second');
-  assert.ok(fourth.angleDeg < third.angleDeg, 'Fourth card should tilt inward more than third');
+  // Behind cards tilt progressively inward around the left vertical axis (positive rotateY)
+  assert.ok(second.angleDeg > 0, 'Second card should tilt inward around left pillar');
+  assert.ok(third.angleDeg > second.angleDeg, 'Third card should tilt inward more than second');
+  assert.ok(fourth.angleDeg > third.angleDeg, 'Fourth card should tilt inward more than third');
   assert.ok(front.zIndex > second.zIndex && second.zIndex > third.zIndex);
 
-  // Departing card (d < 0) rotates smoothly upward around the pillar without jumping at d=0
+  // Departing card (d < 0) keeps left edge stationary and swings right edge FORWARD (negative rotateY)
   const exiting = computeWordlistCardKinematics(0, 0.35, total);
-  assert.ok(exiting.angleDeg > 0, 'Exiting card rotates upward around pillar');
+  assert.equal(exiting.translateXPx, 0);
+  assert.ok(exiting.angleDeg < 0, 'Exiting card right edge swings forward (+Z via negative rotateY)');
   assert.ok(exiting.zIndex > front.zIndex);
 });
+
+test('singlePage touch swipe advances strictly 1 page even on fast long swipe', () => {
+  let state = createInitialPhysicsState(210, 5, 'weighted');
+  state = beginDrag(state, 0, 100);
+  state = updateDrag(state, -480, 125, 220, { singlePage: true });
+  state = updateDrag(state, -900, 145, 220, { singlePage: true });
+
+  // Even a huge fast swipe is clamped to +1 page from start anchor (5 -> 6)
+  assert.equal(state.progress, 6);
+
+  const released = endDrag(state, 150, { singlePage: true });
+  assert.equal(released.mode, 'settling');
+  assert.equal(released.target, 6);
+
+  const { final } = simulateToRest(released);
+  assert.equal(final.progress, 6);
+
+  // Reverse fast swipe from 6 -> 5 strictly 1 page
+  let back = beginDrag(final, 0, 500);
+  back = updateDrag(back, 500, 530, 220, { singlePage: true });
+  const backReleased = endDrag(back, 535, { singlePage: true });
+  assert.equal(backReleased.target, 5);
+});
+

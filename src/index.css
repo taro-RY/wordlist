@@ -18,6 +18,7 @@
 
 .font-display {
   font-family: var(--font-display);
+  font-variant-numeric: lining-nums;
 }
 
 .font-mono-tabular {
@@ -39,8 +40,57 @@
   -webkit-backface-visibility: hidden;
 }
 
+/* Yu-Gi-Oh style staggered card deal entrance */
+@keyframes duel-deal-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(210px, -130px, 140px) rotateZ(16deg) rotateY(-48deg) scale(0.84);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(-6px, 4px, 12px) rotateZ(-1.2deg) rotateY(4deg) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateZ(0deg) rotateY(0deg) scale(1);
+  }
+}
+
+.animate-duel-deal {
+  animation: duel-deal-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Selective game-feel hit impact shake (only on combos, breakthroughs, milestones) */
+@keyframes stage-impact-shake {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  18% {
+    transform: translate3d(-7px, 4px, 0) rotateZ(-0.7deg) scale(0.985);
+  }
+  38% {
+    transform: translate3d(6px, -4px, 0) rotateZ(0.6deg) scale(1.012);
+  }
+  58% {
+    transform: translate3d(-4px, 2px, 0) rotateZ(-0.3deg) scale(1.004);
+  }
+  78% {
+    transform: translate3d(2px, -1px, 0) rotateZ(0.15deg) scale(1);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-impact-shake {
+  animation: stage-impact-shake 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .book-motion-sensitive {
+  .book-motion-sensitive,
+  .animate-duel-deal,
+  .animate-impact-shake {
+    animation: none !important;
     transition-duration: 0.01ms !important;
   }
 }

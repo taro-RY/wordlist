@@ -78,7 +78,7 @@ export interface WordlistCardKinematics {
   index: number;
   relativeDepth: number;
   angleDeg: number;
-  translateYPx: number;
+  translateXPx: number;
   translateZPx: number;
   opacity: number;
   shadeOpacity: number;
@@ -129,8 +129,13 @@ export function jumpToPage(
   ) {
     return { ...state, progress: clamped, velocity: 0, target: clamped };
   }
+  const diff = clamped - state.progress;
+  const nextProgress =
+    Math.abs(diff) > 8 ? clamped - Math.sign(diff) * 4 : state.progress;
   return {
     ...state,
+    progress: nextProgress,
+    velocity: Math.abs(diff) > 8 ? Math.sign(diff) * 8 : state.velocity,
     target: clamped,
     mode: 'settling',
   };
@@ -163,11 +168,16 @@ export function beginDrag(
   };
 }
 
+export interface DragOptions {
+  singlePage?: boolean;
+}
+
 export function updateDrag(
   state: BookPhysicsState,
   pointerY: number,
   timeMs: number,
-  dragPxPerPage: number
+  dragPxPerPage: number,
+  options?: DragOptions
 ): BookPhysicsState {
   if (state.mode !== 'dragging') return state;
 
@@ -175,11 +185,20 @@ export function updateDrag(
   // Dragging UP (pointerY < dragOriginY) flips pages UP (progress increases).
   // Dragging DOWN (pointerY > dragOriginY) flips pages DOWN (progress decreases).
   const deltaProgress = (state.dragOriginY - pointerY) / safeScale;
-  const nextProgress = clamp(
+  let nextProgress = clamp(
     state.dragStartProgress + deltaProgress,
     0,
     state.totalLeaves
   );
+
+  if (options?.singlePage) {
+    const anchor = clamp(Math.round(state.dragStartProgress), 0, state.totalLeaves);
+    nextProgress = clamp(
+      nextProgress,
+      Math.max(0, anchor - 1),
+      Math.min(state.totalLeaves, anchor + 1)
+    );
+  }
 
   const cutoff = timeMs - 95;
   const recentSamples = state.samples.filter((s) => s.timeMs >= cutoff);
@@ -206,7 +225,8 @@ export function updateDrag(
 
 export function endDrag(
   state: BookPhysicsState,
-  timeMs: number
+  timeMs: number,
+  options?: DragOptions
 ): BookPhysicsState {
   if (state.mode !== 'dragging') return state;
 
@@ -233,6 +253,25 @@ export function endDrag(
     -config.maxVelocity,
     config.maxVelocity
   );
+
+  if (options?.singlePage) {
+    const anchor = clamp(Math.round(state.dragStartProgress), 0, state.totalLeaves);
+    const moved = state.progress - anchor;
+    let target = anchor;
+    if (moved > 0.14 || (releaseVelocity > 0.55 && moved > 0.03)) {
+      target = Math.min(state.totalLeaves, anchor + 1);
+    } else if (moved < -0.14 || (releaseVelocity < -0.55 && moved < -0.03)) {
+      target = Math.max(0, anchor - 1);
+    }
+
+    return {
+      ...state,
+      mode: 'settling',
+      velocity: clamp(releaseVelocity, -6, 6),
+      target,
+      samples: [],
+    };
+  }
 
   // If user flicked with real momentum, coast across pages sequentially before settling.
   if (Math.abs(releaseVelocity) >= config.handoffVelocity) {
@@ -475,12 +514,13 @@ export function computeLeafKinematics(
 
 /**
  * Computes 3D kinematics for the Wordlist stack anchored along an invisible
- * top/front pillar (`transform-origin: 50% 0%`):
+ * LEFT vertical pillar (`transform-origin: 0% 50%`):
  * - Active front card (d === 0) sits upright and face-on (`0deg`).
- * - Cards behind it (d > 0) tilt progressively inward (`rotateX < 0`) around
- *   their anchored front edge while receding cleanly in Y and Z.
- * - Swiping up rotates the departing front card (`d < 0`) smoothly upward
- *   around the invisible pillar (`0deg -> +96deg`) as it clears the view.
+ * - When swiping/scrolling forward (d < 0), the departing front card's LEFT
+ *   edge remains stationary while its RIGHT edge tilts FORWARD toward the
+ *   viewer (`rotateY < 0`, swinging `0deg -> -96deg`) around the left pillar.
+ * - Behind cards (d > 0) fan cleanly to the right and tilt progressively
+ *   inward (`rotateY > 0`, `+10deg`, `+20deg`, `+30deg`) into depth.
  */
 export function computeWordlistCardKinematics(
   index: number,
@@ -490,20 +530,21 @@ export function computeWordlistCardKinematics(
   const d = index - progress;
 
   if (d < 0) {
-    // Card has been / is being swiped UP around the invisible front pillar
+    // Departing front card: left edge stationary, right edge tilts FORWARD (+Z).
+    // Keep cardstock completely opaque until nearly edge-on (~70deg) to avoid text ghosting.
     const t = clamp(-d, 0, 1);
-    const angleDeg = t * 98;
-    const translateYPx = 0;
-    const translateZPx = t * 28;
-    const opacity = t <= 0.45 ? 1 : clamp(1 - (t - 0.45) / 0.55, 0, 1);
-    const shadeOpacity = t * 0.14;
+    const angleDeg = t === 0 ? 0 : -t * 96;
+    const translateXPx = 0;
+    const translateZPx = t * 22;
+    const opacity = t <= 0.72 ? 1 : clamp(1 - (t - 0.72) / 0.24, 0, 1);
+    const shadeOpacity = t * 0.08;
     const zIndex = totalCards + 60 - Math.round(t * 10);
 
     return {
       index,
       relativeDepth: d,
       angleDeg,
-      translateYPx,
+      translateXPx,
       translateZPx,
       opacity,
       shadeOpacity,
@@ -511,25 +552,24 @@ export function computeWordlistCardKinematics(
     };
   }
 
-  // Active card (d === 0) or cards receding behind it (d > 0)
+  // Active card (d === 0) or behind cards fanned inward to the right (d > 0)
   const clampedDepth = Math.min(d, 4.5);
-  const angleDeg = clampedDepth === 0 ? 0 : -clampedDepth * 10;
-  // Compensate for cos(angle) foreshortening + perspective shrink so each
-  // progressively inward-tilted card fans cleanly ~18px below the card ahead.
-  const translateYPx =
+  const angleDeg = clampedDepth === 0 ? 0 : clampedDepth * 9.5;
+  // Reveal a crisp ~12px stepped paper edge per card without exposing inner button edges
+  const translateXPx =
     clampedDepth === 0
       ? 0
-      : clampedDepth * 38 + Math.max(0, clampedDepth - 1) * clampedDepth * 4.5;
-  const translateZPx = clampedDepth === 0 ? 0 : -clampedDepth * 36;
+      : clampedDepth * 38 + Math.max(0, clampedDepth - 1) * clampedDepth * 7;
+  const translateZPx = clampedDepth === 0 ? 0 : -clampedDepth * 48;
   const opacity = d <= 3.5 ? 1 : clamp(1 - (d - 3.5) / 0.8, 0, 1);
-  const shadeOpacity = clamp(clampedDepth * 0.055, 0, 0.25);
+  const shadeOpacity = clamp(clampedDepth * 0.06, 0, 0.26);
   const zIndex = totalCards + 40 - Math.round(clampedDepth * 8);
 
   return {
     index,
     relativeDepth: d,
     angleDeg,
-    translateYPx,
+    translateXPx,
     translateZPx,
     opacity,
     shadeOpacity,

@@ -81,7 +81,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full justify-between py-6 px-6 lg:py-8 lg:px-7">
+    <div className="flex flex-col h-full justify-between py-5 px-6 lg:py-6 lg:px-7">
       <div>
         <button
           type="button"
@@ -89,7 +89,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             onNavigate({ view: 'dashboard' });
             onCloseMobileNav();
           }}
-          className="font-hand text-[2.5rem] leading-none text-[#f59e0b] hover:opacity-90 transition-opacity cursor-pointer block text-left mb-7"
+          className="font-hand text-[2.35rem] leading-none text-[#f59e0b] hover:opacity-90 transition-opacity cursor-pointer block text-left mb-5"
         >
           Folio.
         </button>
@@ -101,7 +101,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'dashboard' });
               onCloseMobileNav();
             }}
-            className={`w-full py-3 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full py-2.5 text-[15px] font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               route.view === 'dashboard'
                 ? 'text-[#f59e0b]'
                 : 'text-[#fffef2] hover:text-[#f59e0b]'
@@ -121,7 +121,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'collection', scope: { kind: 'all' } });
               onCloseMobileNav();
             }}
-            className={`w-full py-3 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full py-2.5 text-[15px] font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isAllScope
                 ? 'text-[#f59e0b]'
                 : 'text-[#fffef2] hover:text-[#f59e0b]'
@@ -141,7 +141,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'collection', scope: { kind: 'favorites' } });
               onCloseMobileNav();
             }}
-            className={`w-full py-3 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full py-2.5 text-[15px] font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isFavScope
                 ? 'text-[#f59e0b]'
                 : 'text-[#fffef2] hover:text-[#f59e0b]'
@@ -159,7 +159,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'collection', scope: { kind: 'recent' } });
               onCloseMobileNav();
             }}
-            className={`w-full py-3 text-base font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full py-2.5 text-[15px] font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isRecentScope
                 ? 'text-[#f59e0b]'
                 : 'text-[#fffef2] hover:text-[#f59e0b]'
@@ -177,7 +177,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'english-folio' });
               onCloseMobileNav();
             }}
-            className="w-full py-3 text-base font-medium flex items-center justify-between text-[#f59e0b] hover:text-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full py-2.5 text-[15px] font-medium flex items-center justify-between text-[#f59e0b] hover:text-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap"
           >
             <span>英语 3D</span>
             <span className="text-xs font-mono opacity-80">211 词</span>
@@ -185,9 +185,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         </nav>
 
         {/* Quiet Subject Bookshelf Quick Jump: 11408 Core & Other */}
-        <div className="mt-6 pt-5 border-t border-white/10 space-y-4">
+        <div className="mt-4 pt-4 border-t border-white/10 space-y-3.5">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#f59e0b]/85 mb-2">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[#f59e0b]/85 mb-1.5">
               11408 考研科目
             </p>
             <div className="space-y-0.5">
@@ -196,7 +196,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           </div>
 
           <div className="pt-3 border-t border-white/10">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#fffef2]/45 mb-2">
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[#fffef2]/45 mb-1.5">
               其他拓展
             </p>
             <div className="space-y-0.5">
@@ -207,7 +207,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
       </div>
 
       {/* Bottom Functional Controls (Search, Theme, Settings) */}
-      <div className="mt-7 pt-5 border-t border-white/10 space-y-3">
+      <div className="mt-5 pt-4 border-t border-white/10 space-y-2.5">
         <div className="flex items-center gap-2 flex-wrap">
           <ThemeSwitcher
             theme={theme}
@@ -221,7 +221,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onOpenSettings();
               onCloseMobileNav();
             }}
-            className="min-h-[38px] px-3 py-1.5 inline-flex items-center gap-1.5 text-xs font-medium rounded-full border border-white/20 text-[#fffef2]/90 hover:border-[#f59e0b] hover:text-[#f59e0b] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 inline-flex items-center gap-1.5 text-xs font-medium rounded-full border border-white/20 text-[#fffef2]/90 hover:border-[#f59e0b] hover:text-[#f59e0b] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
             <span>设置</span>
@@ -235,7 +235,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             }}
             aria-label="搜索档案"
             title="搜索档案 (⌘K)"
-            className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-full border border-white/20 text-[#fffef2]/90 hover:border-[#f59e0b] hover:text-[#f59e0b] transition-colors shrink-0 cursor-pointer"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full border border-white/20 text-[#fffef2]/90 hover:border-[#f59e0b] hover:text-[#f59e0b] transition-colors shrink-0 cursor-pointer"
           >
             <Search className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -247,16 +247,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   );
 
   return (
-    <div className="min-h-[100dvh] w-full bg-[#fffef2] dark:bg-[#141311] text-[#2b2926] dark:text-[#f5f2e8] sm:p-2.5 lg:p-4 2xl:p-5">
-      <div className="max-w-[1780px] mx-auto w-full min-h-[100dvh] sm:min-h-[calc(100dvh-1.25rem)] lg:min-h-[calc(100dvh-2rem)] 2xl:min-h-[calc(100dvh-2.5rem)] bg-[#ffffff] dark:bg-[#1d1b18] sm:border-[3px] border-[#2b2926] dark:border-[#4a453e] sm:shadow-[12px_12px_0_#2b2926] dark:sm:shadow-[12px_12px_0_#070706] grid grid-cols-1 lg:grid-cols-[264px_1fr] xl:grid-cols-[276px_1fr] relative">
-        {/* Desktop Dark Ink Sidebar */}
+    <div className="min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden w-full bg-[#fffef2] dark:bg-[#141311] text-[#2b2926] dark:text-[#f5f2e8] sm:p-2.5 lg:p-4 2xl:p-5">
+      <div className="max-w-[1780px] mx-auto w-full min-h-[100dvh] sm:min-h-[calc(100dvh-1.25rem)] lg:h-full lg:min-h-0 lg:overflow-hidden bg-[#ffffff] dark:bg-[#1d1b18] sm:border-[3px] border-[#2b2926] dark:border-[#4a453e] sm:shadow-[12px_12px_0_#2b2926] dark:sm:shadow-[12px_12px_0_#070706] grid grid-cols-1 lg:grid-cols-[264px_1fr] xl:grid-cols-[276px_1fr] relative">
+        {/* Desktop Dark Ink Sidebar — locked in place, zero scroll wobble */}
         <aside
           aria-label="Folio 主导航栏"
-          className="hidden lg:block bg-[#2b2926] dark:bg-[#12110f] text-[#fffef2] border-r-[3px] border-[#2b2926] dark:border-[#4a453e]"
+          className="hidden lg:flex lg:flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#2b2926] dark:bg-[#12110f] text-[#fffef2] border-r-[3px] border-[#2b2926] dark:border-[#4a453e]"
         >
-          <div className="sticky top-0 max-h-[100dvh] overflow-y-auto h-full">
-            {sidebarContent}
-          </div>
+          {sidebarContent}
         </aside>
 
         {/* Mobile/Tablet Slide-Over Drawer */}
@@ -285,8 +283,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           </div>
         )}
 
-        {/* Right Editorial Workspace */}
-        <div className="flex flex-col min-w-0 min-h-0">
+        {/* Right Editorial Workspace — sole vertical scroll container on desktop */}
+        <div className="flex flex-col min-w-0 min-h-0 lg:h-full">
           <Header
             theme={theme}
             onNavigate={onNavigate}
@@ -296,7 +294,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             onToggleMobileNav={onToggleMobileNav}
           />
 
-          <main className="flex-1 min-w-0 px-5 sm:px-8 lg:px-10 xl:px-12 py-6 sm:py-7 lg:py-8 relative">
+          <main
+            data-main-scroll
+            className="flex-1 min-w-0 lg:overflow-y-auto overscroll-contain px-5 sm:px-8 lg:px-10 xl:px-12 py-6 sm:py-7 lg:py-8 relative"
+          >
             {children}
           </main>
         </div>

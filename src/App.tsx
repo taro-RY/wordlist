@@ -84,6 +84,9 @@ export default function App() {
     setRoute(nextRoute);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'auto' });
+      document
+        .querySelector('[data-main-scroll]')
+        ?.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, []);
 

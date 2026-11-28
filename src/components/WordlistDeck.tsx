@@ -315,9 +315,11 @@ export const WordlistDeck = React.forwardRef<WordlistDeckHandle, WordlistDeckPro
                   <h2 className="font-display text-4xl sm:text-5xl font-semibold tracking-tight text-[#141413]">
                     {card.word}
                   </h2>
-                  <span className="font-mono-tabular text-sm text-[#1E3A8A]">
-                    {card.phonetic}
-                  </span>
+                  {card.phonetic && (
+                    <span className="font-mono-tabular text-sm text-[#1E3A8A]">
+                      {card.phonetic}
+                    </span>
+                  )}
                 </div>
 
                 <p className="text-sm sm:text-[15px] leading-relaxed text-[#2D2D2A] mt-3 sm:mt-4 max-w-prose">

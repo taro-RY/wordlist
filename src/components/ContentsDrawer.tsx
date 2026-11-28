@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { PlateSpec } from '../data/plates';
 import { WordCardSpec } from '../data/wordlist';
@@ -27,6 +27,13 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
   onSelectWordIndex,
   onClose,
 }) => {
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setQuery('');
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -39,6 +46,16 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
   if (!isOpen) return null;
 
   const isWordlist = viewMode === 'wordlist';
+  const term = query.trim().toLowerCase();
+  const filtered = isWordlist && term
+    ? words
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) =>
+          item.word.toLowerCase().includes(term) ||
+          item.definition.includes(query.trim()) ||
+          item.partOfSpeech.toLowerCase().includes(term)
+        )
+    : words.map((item, index) => ({ item, index }));
 
   return (
     <div
@@ -74,9 +91,29 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
           </button>
         </div>
 
+        {isWordlist && (
+          <div className="px-6 py-3 border-b border-[#ECECE7]">
+            <input
+              id="wordlist-search"
+              name="wordlist-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={`Search ${words.length} terms…`}
+              aria-label="Search wordlist"
+              className="w-full h-10 px-3 rounded-md border border-[#DEDED8] bg-[#FAF9F5] text-base sm:text-sm text-[#141413] placeholder:text-[#8A8A82] outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/10"
+            />
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto px-6 py-4 divide-y divide-[#ECECE7]">
           {isWordlist ? (
-            words.map((item, index) => {
+            filtered.length === 0 ? (
+              <p className="py-10 text-center text-xs text-[#64645E]">
+                No terms match “{query.trim()}”.
+              </p>
+            ) : (
+            filtered.map(({ item, index }) => {
               const isCurrent = currentWordIndex === index;
               return (
                 <button
@@ -107,14 +144,19 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-[#64645E] mt-0.5">
-                      <span className="font-mono-tabular">{item.phonetic}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate">{item.domain}</span>
+                      {item.phonetic && (
+                        <>
+                          <span className="font-mono-tabular">{item.phonetic}</span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
+                      <span className="truncate">{item.definition}</span>
                     </div>
                   </div>
                 </button>
               );
             })
+            )
           ) : (
             <>
               {plates.map((plate, index) => {
@@ -195,10 +237,10 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
             }}
             className="text-xs font-medium text-[#1E3A8A] hover:underline cursor-pointer py-2 px-1"
           >
-            {isWordlist ? 'Return to Word 01' : 'Return to Plate 01'}
+            {isWordlist ? 'Return to Word 001' : 'Return to Plate 01'}
           </button>
           <span className="font-mono-tabular text-xs text-[#64645E]">
-            {isWordlist ? `01 — ${String(words.length).padStart(2, '0')} Terms` : '01 — 08 Edition IV'}
+            {isWordlist ? `001 — ${words.length} Terms` : '01 — 08 Edition IV'}
           </span>
         </div>
       </aside>

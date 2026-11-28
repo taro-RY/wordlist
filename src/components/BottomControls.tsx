@@ -30,7 +30,9 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
   const pageDisplay =
     viewMode === 'folio' && currentIndex >= totalCount
       ? 'End'
-      : `${String(currentIndex + 1).padStart(2, '0')} / ${String(totalCount).padStart(2, '0')}`;
+      : `${String(currentIndex + 1).padStart(viewMode === 'wordlist' ? 3 : 2, '0')} / ${String(
+          totalCount
+        ).padStart(viewMode === 'wordlist' ? 3 : 2, '0')}`;
 
   return (
     <footer className="h-14 w-full border-t border-[#DEDED8] bg-[#F4F4F1]/95 px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0 z-30">

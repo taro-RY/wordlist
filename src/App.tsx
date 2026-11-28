@@ -12,7 +12,7 @@ export default function App() {
   const folioRef = useRef<BookDeckHandle | null>(null);
   const wordlistRef = useRef<WordlistDeckHandle | null>(null);
 
-  const [viewMode, setViewMode] = useState<AppViewMode>('folio');
+  const [viewMode, setViewMode] = useState<AppViewMode>('wordlist');
   const [currentFolioPage, setCurrentFolioPage] = useState(0);
   const [currentWordIndex, setCurrentWordIndex] = useState(0);
   const [feel, setFeel] = useState<FeelPreset>('weighted');

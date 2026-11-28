@@ -1,4 +1,5 @@
 import React from 'react';
+import { ArrowLeft } from 'lucide-react';
 
 export type AppViewMode = 'folio' | 'wordlist';
 
@@ -10,6 +11,7 @@ interface TopBarProps {
   onJumpToStart: () => void;
   onOpenReviewQueue: () => void;
   onOpenContents: () => void;
+  onBackToKnowledge?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -20,17 +22,31 @@ export const TopBar: React.FC<TopBarProps> = ({
   onJumpToStart,
   onOpenReviewQueue,
   onOpenContents,
+  onBackToKnowledge,
 }) => {
   return (
     <header className="h-14 sm:h-16 w-full border-b border-[#DEDED8] bg-[#F4F4F1]/95 px-4 sm:px-8 flex items-center justify-between gap-4 sm:gap-8 shrink-0 z-30">
-      {/* Zone 1: Single text element Brand wordmark */}
-      <button
-        type="button"
-        onClick={onJumpToStart}
-        className="font-display text-lg sm:text-2xl font-semibold tracking-tight text-[#141413] hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] rounded-sm"
-      >
-        Wordlist Folio
-      </button>
+      {/* Zone 1: Brand wordmark (+ optional return to Knowledge Folio) */}
+      <div className="flex items-center gap-3 min-w-0 shrink-0">
+        {onBackToKnowledge && (
+          <button
+            type="button"
+            onClick={onBackToKnowledge}
+            aria-label="返回 Knowledge Folio"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[36px] text-xs font-medium text-[#575751] hover:text-[#141413] border border-[#DEDED8] bg-[#FFFFFF] hover:border-[#141413] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">知识库</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onJumpToStart}
+          className="font-display text-lg sm:text-2xl font-semibold tracking-tight text-[#141413] hover:text-[#1E3A8A] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1E3A8A] rounded-sm"
+        >
+          Wordlist Folio
+        </button>
+      </div>
 
       {/* Zone 2: Concise single-line nav links */}
       <nav

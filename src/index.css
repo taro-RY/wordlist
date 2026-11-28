@@ -1,24 +1,40 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
-    --font-display: 'Cormorant Garamond', Georgia, serif;
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-display: 'Newsreader', 'Noto Serif SC', Georgia, serif;
+    --font-hand: 'Gaegu', 'Noto Sans SC', cursive;
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --kf-bg: #fffef2;
+    --kf-surface: #ffffff;
+    --kf-ink: #2b2926;
+    --kf-accent: #f59e0b;
   }
 
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #F4F4F1;
-    color: #141413;
+    background-color: #fffef2;
+    color: #2b2926;
     overscroll-behavior: none;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #141311;
+    color: #f5f2e8;
   }
 }
 
 .font-display {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
+}
+
+.font-hand {
+  font-family: var(--font-hand);
 }
 
 .font-mono-tabular {
@@ -38,6 +54,14 @@
 .backface-hidden {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+}
+
+/* KaTeX typography polish for light and dark reading surfaces */
+.katex-display {
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
 }
 
 /* Yu-Gi-Oh style staggered card deal entrance */

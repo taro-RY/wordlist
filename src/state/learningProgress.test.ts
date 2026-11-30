@@ -26,11 +26,11 @@ test('cleanDefinition strips trailing undefined artifacts cleanly', () => {
   assert.equal(cleanDefinition('遵守；忍受'), '遵守；忍受');
 });
 
-test('WORDLIST_CARDS contains 211 valid Anki entries without leftover architectural duplicates', () => {
-  assert.equal(WORDLIST_CARDS.length, 211);
+test('WORDLIST_CARDS contains 256 valid Anki entries without leftover architectural duplicates', () => {
+  assert.equal(WORDLIST_CARDS.length, 256);
   assert.equal(WORDLIST_CARDS[0].index, '001');
-  assert.equal(WORDLIST_CARDS[210].index, '211');
-  assert.equal(WORDLIST_CARDS[210].id, 'zoom');
+  assert.equal(WORDLIST_CARDS[255].index, '256');
+  assert.equal(WORDLIST_CARDS[255].id, 'zoom');
   for (const card of WORDLIST_CARDS) {
     assert.ok(cleanDefinition(card.definition).length > 0, `Empty definition on ${card.id}`);
   }

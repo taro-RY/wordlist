@@ -120,7 +120,7 @@ test('getCardsForScope and addCustomKnowledgeCard integrate seamlessly', () => {
   assert.ok(customScopeCards.some((c) => c.id === 'custom-card-1'));
 
   const stats = computeSubjectSummaryStats('math-1', all, state);
-  assert.equal(stats.chapterCount, 3);
+  assert.equal(stats.chapterCount, 12);
   assert.ok(stats.cardCount >= 4);
 });
 

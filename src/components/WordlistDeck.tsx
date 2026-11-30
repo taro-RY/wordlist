@@ -666,7 +666,7 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                             <Eye className="w-4 h-4" aria-hidden="true" />
                           </button>
                         ) : (
-                          <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start justify-between gap-3 animate-paper-unmask">
                             <p className="text-[15px] sm:text-base leading-relaxed font-medium text-[#141413]">
                               {cleanedDef}
                             </p>

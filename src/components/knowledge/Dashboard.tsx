@@ -25,6 +25,7 @@ import { SubjectCard } from './SubjectCard';
 interface DashboardProps {
   allCards: KnowledgeCard[];
   userState: KnowledgeUserState;
+  introReady?: boolean;
   onNavigate: (route: KnowledgeRoute) => void;
   onOpenNewCard: () => void;
   onOpenSearch: () => void;
@@ -33,6 +34,7 @@ interface DashboardProps {
 export const Dashboard: React.FC<DashboardProps> = ({
   allCards,
   userState,
+  introReady = true,
   onNavigate,
   onOpenNewCard,
   onOpenSearch,
@@ -69,7 +71,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <span className="font-hand text-base sm:text-lg text-[#b45309] dark:text-[#fbbf24] -rotate-2 inline-block mb-0.5">
             Personal Library · 11408 Archive
           </span>
-          <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-semibold leading-[1.15] tracking-tight text-[#2b2926] dark:text-[#f5f2e8] text-balance">
+          <h1
+            className={`font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-semibold leading-[1.15] tracking-tight text-[#2b2926] dark:text-[#f5f2e8] text-balance ${
+              introReady ? 'animate-mask-wipe-up' : 'opacity-0'
+            }`}
+          >
             知识，随时{' '}
             <span className="text-[#b45309] dark:text-[#fbbf24]">主动翻阅</span>
           </h1>
@@ -185,15 +191,24 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-4 sm:gap-5">
-          {coreSubjects.map((subject) => (
-            <SubjectCard
+          {coreSubjects.map((subject, idx) => (
+            <div
               key={subject.id}
-              subject={subject}
-              stats={computeSubjectSummaryStats(subject.id, allCards, userState)}
-              onSelect={(subjectId) =>
-                onNavigate({ view: 'subject', subjectId })
+              style={
+                introReady
+                  ? { animationDelay: `${80 + idx * 55}ms` }
+                  : undefined
               }
-            />
+              className={introReady ? 'animate-card-folio-rise' : 'opacity-0'}
+            >
+              <SubjectCard
+                subject={subject}
+                stats={computeSubjectSummaryStats(subject.id, allCards, userState)}
+                onSelect={(subjectId) =>
+                  onNavigate({ view: 'subject', subjectId })
+                }
+              />
+            </div>
           ))}
         </div>
       </section>

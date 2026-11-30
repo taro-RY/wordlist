@@ -428,7 +428,7 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
                       <Eye className="w-4 h-4" aria-hidden="true" />
                     </button>
                   ) : (
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start justify-between gap-3 animate-paper-unmask">
                       <div className="min-w-0">
                         <p className="text-lg sm:text-xl font-semibold text-[#141413] leading-snug">
                           {firstDef}

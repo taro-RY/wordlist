@@ -9,6 +9,7 @@ interface SettingsModalProps {
   onChangeTheme: (theme: ThemeMode) => void;
   onUpdateSettings: (next: KnowledgeSettings) => void;
   onResetProgress: () => void;
+  onReplayIntro: () => void;
   onClose: () => void;
 }
 
@@ -19,6 +20,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeTheme,
   onUpdateSettings,
   onResetProgress,
+  onReplayIntro,
   onClose,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
@@ -159,6 +161,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               列表
             </button>
           </div>
+        </div>
+
+        {/* Replay Editorial Opening Curtain */}
+        <div className="flex items-center justify-between gap-4 pt-4 border-t border-dashed border-[#2b2926]/15 dark:border-white/15">
+          <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
+            开场遮幕
+          </p>
+          <button
+            type="button"
+            onClick={onReplayIntro}
+            className="px-3.5 py-1.5 text-xs font-semibold rounded-full border border-[#2b2926]/25 dark:border-[#524c44] bg-[#fffef2] dark:bg-[#1d1b18] text-[#2b2926] dark:text-[#f5f2e8] hover:border-[#b45309] dark:hover:border-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            重播开场
+          </button>
         </div>
 
         {/* Reset Local Progress */}

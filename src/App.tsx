@@ -3,8 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EnglishWordlistModule } from './components/EnglishWordlistModule';
+import {
+  CurtainPhase,
+  FolioOpeningCurtain,
+} from './components/motion/FolioOpeningCurtain';
+import { RouteCurtain } from './components/motion/RouteCurtain';
 import { AppLayout } from './components/knowledge/AppLayout';
 import { CollectionView } from './components/knowledge/CollectionView';
 import { CustomCardModal } from './components/knowledge/CustomCardModal';
@@ -42,6 +47,22 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [newCardSubjectId, setNewCardSubjectId] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
+  const [introPlayKey, setIntroPlayKey] = useState<number>(0);
+  const [curtainPhase, setCurtainPhase] = useState<CurtainPhase>('stamp');
+  const [routeCurtain, setRouteCurtain] = useState<{
+    key: number;
+    label: string;
+    tone: 'editorial' | 'archival';
+  }>({ key: 0, label: '', tone: 'archival' });
+  const routeTimerRef = useRef<number | null>(null);
+  const routeClearRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (routeTimerRef.current !== null) window.clearTimeout(routeTimerRef.current);
+      if (routeClearRef.current !== null) window.clearTimeout(routeClearRef.current);
+    };
+  }, []);
 
   // Sync theme to <html class="dark"> and persist LocalStorage state
   useEffect(() => {
@@ -74,7 +95,7 @@ export default function App() {
     [allCards, userState.favorites]
   );
 
-  const navigateTo = useCallback((nextRoute: KnowledgeRoute) => {
+  const applyRouteImmediate = useCallback((nextRoute: KnowledgeRoute) => {
     if (nextRoute.view === 'study') {
       setUserState((prev) => recordRecentCard(prev, nextRoute.cardId));
     }
@@ -89,6 +110,44 @@ export default function App() {
         ?.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, []);
+
+  const navigateTo = useCallback(
+    (nextRoute: KnowledgeRoute) => {
+      const crossingModules =
+        (route.view === 'english-folio' && nextRoute.view !== 'english-folio') ||
+        (route.view !== 'english-folio' && nextRoute.view === 'english-folio');
+
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (!crossingModules || reducedMotion) {
+        applyRouteImmediate(nextRoute);
+        return;
+      }
+
+      if (routeTimerRef.current !== null) window.clearTimeout(routeTimerRef.current);
+      if (routeClearRef.current !== null) window.clearTimeout(routeClearRef.current);
+
+      const enteringEnglish = nextRoute.view === 'english-folio';
+      setRouteCurtain((prev) => ({
+        key: prev.key + 1,
+        label: enteringEnglish ? 'Wordlist Folio · 211' : 'Knowledge Folio · 11408',
+        tone: enteringEnglish ? 'archival' : 'editorial',
+      }));
+
+      routeTimerRef.current = window.setTimeout(() => {
+        applyRouteImmediate(nextRoute);
+        routeTimerRef.current = null;
+      }, 210);
+
+      routeClearRef.current = window.setTimeout(() => {
+        setRouteCurtain((prev) => ({ ...prev, key: 0 }));
+        routeClearRef.current = null;
+      }, 540);
+    },
+    [applyRouteImmediate, route.view]
+  );
 
   const handleToggleFavorite = useCallback((cardId: string) => {
     setUserState((prev) => toggleFavoriteCard(prev, cardId));
@@ -116,9 +175,16 @@ export default function App() {
   // Preserved 211-word 3D Wordlist & Study Folio Experience
   if (route.view === 'english-folio') {
     return (
-      <EnglishWordlistModule
-        onBackToKnowledge={() => navigateTo({ view: 'dashboard' })}
-      />
+      <>
+        <EnglishWordlistModule
+          onBackToKnowledge={() => navigateTo({ view: 'dashboard' })}
+        />
+        <RouteCurtain
+          transitionKey={routeCurtain.key}
+          label={routeCurtain.label}
+          tone={routeCurtain.tone}
+        />
+      </>
     );
   }
 
@@ -147,6 +213,7 @@ export default function App() {
           <Dashboard
             allCards={allCards}
             userState={userState}
+            introReady={curtainPhase !== 'stamp'}
             onNavigate={navigateTo}
             onOpenNewCard={() => setNewCardSubjectId('custom')}
             onOpenSearch={() => setIsSearchOpen(true)}
@@ -225,6 +292,10 @@ export default function App() {
             customCards: prev.customCards,
           }));
         }}
+        onReplayIntro={() => {
+          setIsSettingsOpen(false);
+          setIntroPlayKey((k) => k + 1);
+        }}
         onClose={() => setIsSettingsOpen(false)}
       />
 
@@ -233,6 +304,17 @@ export default function App() {
         defaultSubjectId={newCardSubjectId ?? 'custom'}
         onCreateCard={handleCreateCustomCard}
         onClose={() => setNewCardSubjectId(null)}
+      />
+
+      <FolioOpeningCurtain
+        playKey={introPlayKey}
+        onPhaseChange={setCurtainPhase}
+      />
+
+      <RouteCurtain
+        transitionKey={routeCurtain.key}
+        label={routeCurtain.label}
+        tone={routeCurtain.tone}
       />
     </>
   );

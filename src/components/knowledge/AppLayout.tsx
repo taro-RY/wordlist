@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Plus, Search, Settings, X } from 'lucide-react';
 import { SUBJECTS } from '../../data/knowledgeMockData';
 import { KnowledgeRoute, ThemeMode } from '../../types/knowledge';
@@ -36,6 +36,29 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   onOpenNewCard,
   children,
 }) => {
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const scroller = mainScrollRef.current;
+    const bar = progressBarRef.current;
+    if (!scroller || !bar) return;
+
+    const updateProgress = () => {
+      const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+      const ratio = maxScroll > 4 ? Math.min(1, Math.max(0, scroller.scrollTop / maxScroll)) : 0;
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+
+    updateProgress();
+    scroller.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', updateProgress);
+      window.removeEventListener('resize', updateProgress);
+    };
+  }, [route]);
+
   const isAllScope =
     route.view === 'collection' && route.scope.kind === 'all';
   const isFavScope =
@@ -284,7 +307,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         )}
 
         {/* Right Editorial Workspace — sole vertical scroll container on desktop */}
-        <div className="flex flex-col min-w-0 min-h-0 lg:h-full">
+        <div className="flex flex-col min-w-0 min-h-0 lg:h-full relative">
+          <div
+            ref={progressBarRef}
+            aria-hidden="true"
+            style={{ transform: 'scaleX(0)' }}
+            className="pointer-events-none hidden lg:block absolute top-0 left-0 right-0 h-[2px] bg-[#f59e0b] origin-left z-20 transition-transform duration-75"
+          />
           <Header
             theme={theme}
             onNavigate={onNavigate}
@@ -295,6 +324,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           />
 
           <main
+            ref={mainScrollRef}
             data-main-scroll
             className="flex-1 min-w-0 lg:overflow-y-auto overscroll-contain px-5 sm:px-8 lg:px-10 xl:px-12 py-6 sm:py-7 lg:py-8 relative"
           >

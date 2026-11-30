@@ -284,7 +284,7 @@ export const Flashcard: React.FC<FlashcardProps> = ({
               <Eye className="w-6 h-6" aria-hidden="true" />
             </button>
           ) : (
-            <div data-testid="card-answer-body" className="space-y-4">
+            <div data-testid="card-answer-body" className="space-y-4 animate-paper-unmask">
               <div className="flex items-center justify-between">
                 <span className="font-hand text-lg text-[#b45309] dark:text-[#fbbf24]">
                   参考解析

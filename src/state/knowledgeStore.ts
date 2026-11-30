@@ -38,7 +38,7 @@ export function createDefaultKnowledgeState(): KnowledgeUserState {
     ],
     customCards: [],
     settings: {
-      hideAnswerByDefault: true,
+      hideAnswerByDefault: false,
       preferredLayout: 'grid',
     },
   };

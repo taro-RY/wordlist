@@ -15,7 +15,9 @@ import {
   DeckFilterMode,
   LearningOutcomeEvent,
   LearningProgressState,
+  RecallMaskMode,
   StudyStatsSummary,
+  WordOrderMode,
 } from '../state/learningProgress';
 import { AppViewMode } from './TopBar';
 
@@ -34,7 +36,8 @@ interface StudyFeedbackBannerProps {
   onDrawHand: () => void;
   onExitChallengeHand: () => void;
   onSelectVolume: (idx: number) => void;
-  onToggleRecallMask: () => void;
+  onChangeRecallMask: (mode: RecallMaskMode) => void;
+  onChangeWordOrder: (mode: WordOrderMode) => void;
   onToggleSound: () => void;
 }
 
@@ -43,6 +46,17 @@ const FILTER_OPTIONS: Array<{ id: DeckFilterMode; label: string }> = [
   { id: 'unmastered', label: '待学' },
   { id: 'learning', label: '待强化' },
   { id: 'mastered', label: '已掌握' },
+];
+
+const MASK_MODE_OPTIONS: Array<{ id: RecallMaskMode; label: string }> = [
+  { id: 'off', label: '全显' },
+  { id: 'meaning', label: '遮释义' },
+  { id: 'word', label: '遮单词' },
+];
+
+const ORDER_MODE_OPTIONS: Array<{ id: WordOrderMode; label: string }> = [
+  { id: 'sequential', label: '顺序' },
+  { id: 'shuffle', label: '乱序' },
 ];
 
 export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
@@ -60,7 +74,8 @@ export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
   onDrawHand,
   onExitChallengeHand,
   onSelectVolume,
-  onToggleRecallMask,
+  onChangeRecallMask,
+  onChangeWordOrder,
   onToggleSound,
 }) => {
   const dailyPct = Math.min(
@@ -206,6 +221,37 @@ export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
                 <Layers className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{isChallengeHand ? '退出抽卡' : '五连抽词'}</span>
               </button>
+
+              <div
+                role="group"
+                aria-label="词卡排列顺序"
+                className="flex items-center gap-0.5 p-0.5 bg-[#E7E6E0] rounded-md shrink-0"
+              >
+                {ORDER_MODE_OPTIONS.map((opt) => {
+                  const active = !isChallengeHand && progress.wordOrder === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`word-order-${opt.id}`}
+                      onClick={() => onChangeWordOrder(opt.id)}
+                      aria-pressed={active}
+                      title={
+                        opt.id === 'shuffle'
+                          ? '乱序排列（再次点击可重新洗牌）'
+                          : '按词表原顺序排列'
+                      }
+                      className={`px-2 py-1 text-[11px] sm:text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                        active
+                          ? 'bg-[#FFFFFF] text-[#141413] shadow-xs'
+                          : 'text-[#64645E] hover:text-[#141413]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </>
           ) : (
             <div className="flex items-center gap-1.5">
@@ -238,23 +284,40 @@ export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
           )}
 
           {viewMode === 'wordlist' && (
-            <button
-              type="button"
-              onClick={onToggleRecallMask}
-              aria-pressed={progress.recallMask}
-              className={`min-h-[32px] px-2.5 py-1 flex items-center gap-1.5 text-[11px] sm:text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-                progress.recallMask
-                  ? 'border-[#1E3A8A] bg-[#1E3A8A] text-[#FFFFFF]'
-                  : 'border-[#DEDED8] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
-              }`}
+            <div
+              role="group"
+              aria-label="单词双向遮盖模式"
+              className="flex items-center gap-0.5 p-0.5 bg-[#E7E6E0] rounded-md shrink-0"
             >
-              {progress.recallMask ? (
-                <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : (
-                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              <span>默背遮罩</span>
-            </button>
+              <span className="px-1.5 text-[#575751]" aria-hidden="true">
+                {progress.recallMask === 'off' ? (
+                  <Eye className="w-3.5 h-3.5" />
+                ) : (
+                  <EyeOff className="w-3.5 h-3.5 text-[#1E3A8A]" />
+                )}
+              </span>
+              {MASK_MODE_OPTIONS.map((opt) => {
+                const active = progress.recallMask === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`mask-mode-${opt.id}`}
+                    onClick={() => onChangeRecallMask(opt.id)}
+                    aria-pressed={active}
+                    className={`px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                      active
+                        ? opt.id === 'off'
+                          ? 'bg-[#FFFFFF] text-[#141413] shadow-xs'
+                          : 'bg-[#1E3A8A] text-[#FFFFFF] shadow-xs'
+                        : 'text-[#64645E] hover:text-[#141413]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           )}
 
           <button

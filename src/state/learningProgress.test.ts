@@ -6,6 +6,7 @@ import {
   buildFolioSessions,
   cleanDefinition,
   computeStudyStats,
+  computeWordCardMask,
   createInitialLearningState,
   drawChallengeHand,
   filterWordsByMode,
@@ -13,6 +14,8 @@ import {
   getPlateStatus,
   highlightWordSegments,
   normalizeDailyBucket,
+  normalizeRecallMaskMode,
+  orderWordsByMode,
   recordFolioPlateReview,
   recordHandClearBonus,
   recordWordReview,
@@ -194,12 +197,30 @@ test('normalizeDailyBucket resets daily count on new calendar date', () => {
   assert.equal(rolled.dailyReviewedCount, 0);
 });
 
-test('highlightWordSegments highlights inflected target words safely', () => {
+test('highlightWordSegments highlights inflected target words safely including sentence boundaries', () => {
   const segments = highlightWordSegments(
     'He abided by the mandate and abides today.',
     'abide'
   );
   assert.ok(segments.some((s) => s.matched && /abides/i.test(s.text)));
+
+  const startSegments = highlightWordSegments(
+    'Highly skilled workers were asked to remain.',
+    'highly'
+  );
+  assert.deepEqual(startSegments, [
+    { text: 'Highly', matched: true },
+    { text: ' skilled workers were asked to remain.', matched: false },
+  ]);
+
+  const endSegments = highlightWordSegments(
+    'They value this highly',
+    'highly'
+  );
+  assert.deepEqual(endSegments, [
+    { text: 'They value this ', matched: false },
+    { text: 'highly', matched: true },
+  ]);
 });
 
 test('STUDY_FOLIO_VOLUMES provides 4 curated study volumes with valid visual plates and specs', () => {
@@ -234,4 +255,71 @@ test('recordFolioPlateReview persists plate mastery independently from 211-word 
   assert.equal(getPlateStatus(state, plateId), 'mastered');
   assert.equal(r2.event.impactTier, 'breakthrough');
   assert.equal(computeStudyStats(state, SAMPLE_WORDS).masteredCount, 0);
+});
+
+test('bidirectional recall mask hides either meaning or word and migrates legacy boolean state', () => {
+  assert.equal(normalizeRecallMaskMode(true), 'meaning');
+  assert.equal(normalizeRecallMaskMode(false), 'off');
+  assert.equal(normalizeRecallMaskMode('word'), 'word');
+  assert.equal(normalizeRecallMaskMode('unknown'), 'off');
+
+  assert.deepEqual(computeWordCardMask('off'), {
+    hideWord: false,
+    hideMeaning: false,
+    isMaskedMode: false,
+  });
+
+  // Meaning masked mode: hides Chinese definition until revealed
+  assert.deepEqual(computeWordCardMask('meaning', undefined), {
+    hideWord: false,
+    hideMeaning: true,
+    isMaskedMode: true,
+  });
+  assert.deepEqual(computeWordCardMask('meaning', true), {
+    hideWord: false,
+    hideMeaning: false,
+    isMaskedMode: true,
+  });
+
+  // Word masked mode: hides English word until revealed while keeping meaning visible
+  assert.deepEqual(computeWordCardMask('word', undefined), {
+    hideWord: true,
+    hideMeaning: false,
+    isMaskedMode: true,
+  });
+  assert.deepEqual(computeWordCardMask('word', true), {
+    hideWord: false,
+    hideMeaning: false,
+    isMaskedMode: true,
+  });
+});
+
+test('orderWordsByMode preserves sequential order and produces stable seeded shuffles', () => {
+  const seq = orderWordsByMode(SAMPLE_WORDS, 'sequential', 42);
+  assert.deepEqual(
+    seq.map((w) => w.id),
+    SAMPLE_WORDS.map((w) => w.id)
+  );
+
+  const shuffledA = orderWordsByMode(SAMPLE_WORDS, 'shuffle', 12345);
+  const shuffledB = orderWordsByMode(SAMPLE_WORDS, 'shuffle', 12345);
+  const shuffledC = orderWordsByMode(SAMPLE_WORDS, 'shuffle', 99999);
+
+  assert.equal(shuffledA.length, SAMPLE_WORDS.length);
+  assert.deepEqual(
+    shuffledA.map((w) => w.id),
+    shuffledB.map((w) => w.id)
+  );
+  assert.notDeepEqual(
+    shuffledA.map((w) => w.id),
+    SAMPLE_WORDS.map((w) => w.id)
+  );
+  assert.notDeepEqual(
+    shuffledA.map((w) => w.id),
+    shuffledC.map((w) => w.id)
+  );
+  assert.deepEqual(
+    [...shuffledA].map((w) => w.id).sort(),
+    [...SAMPLE_WORDS].map((w) => w.id).sort()
+  );
 });

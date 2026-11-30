@@ -20,10 +20,12 @@ import {
   LearningOutcomeEvent,
   LearningProgressState,
   loadLearningProgress,
+  orderWordsByMode,
   recordHandClearBonus,
   recordWordReview,
   saveLearningProgress,
   WordMasteryStatus,
+  WordOrderMode,
 } from '../state/learningProgress';
 import {
   playCardDealSound,
@@ -62,6 +64,9 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
   const [progress, setProgress] = useState<LearningProgressState>(() =>
     loadLearningProgress()
   );
+  const [shuffleSeed, setShuffleSeed] = useState<number>(() =>
+    Math.floor(Math.random() * 1_000_000) + 1
+  );
   const [lastOutcome, setLastOutcome] = useState<LearningOutcomeEvent | null>(null);
   const [impactSignal, setImpactSignal] = useState<ImpactSignal | null>(null);
 
@@ -89,9 +94,14 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
     [progress]
   );
 
+  const orderedWords = useMemo(
+    () => orderWordsByMode(WORDLIST_CARDS, progress.wordOrder, shuffleSeed),
+    [progress.wordOrder, shuffleSeed]
+  );
+
   const filteredWords = useMemo(
-    () => filterWordsByMode(WORDLIST_CARDS, progress, deckFilter),
-    [progress, deckFilter]
+    () => filterWordsByMode(orderedWords, progress, deckFilter),
+    [orderedWords, progress, deckFilter]
   );
 
   const isChallengeHand = challengeHand !== null;
@@ -266,6 +276,24 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
     [progress.soundEnabled]
   );
 
+  const handleChangeWordOrder = useCallback(
+    (nextOrder: WordOrderMode) => {
+      setChallengeHand(null);
+      setChallengeGradedIds({});
+      if (nextOrder === 'shuffle') {
+        setShuffleSeed((prev) => {
+          const candidate = Math.floor(Math.random() * 1_000_000) + 1;
+          return candidate === prev ? candidate + 1 : candidate;
+        });
+      }
+      setProgress((prev) => ({ ...prev, wordOrder: nextOrder }));
+      setCurrentWordIndex(0);
+      setDealEpoch((n) => n + 1);
+      playCardDealSound(4, progress.soundEnabled);
+    },
+    [progress.soundEnabled]
+  );
+
   const handleDrawHand = useCallback(() => {
     const historySet = new Set(challengeDrawnHistory);
     const freshUnmasteredRemaining = WORDLIST_CARDS.filter(
@@ -391,9 +419,10 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
         onDrawHand={handleDrawHand}
         onExitChallengeHand={handleExitChallengeHand}
         onSelectVolume={handleSelectVolume}
-        onToggleRecallMask={() =>
-          setProgress((prev) => ({ ...prev, recallMask: !prev.recallMask }))
+        onChangeRecallMask={(mode) =>
+          setProgress((prev) => ({ ...prev, recallMask: mode }))
         }
+        onChangeWordOrder={handleChangeWordOrder}
         onToggleSound={() =>
           setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
         }

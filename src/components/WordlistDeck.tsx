@@ -16,6 +16,7 @@ import {
 } from '../physics/bookFlipPhysics';
 import {
   cleanDefinition,
+  computeWordCardMask,
   DeckFilterMode,
   getWordStatus,
   highlightWordSegments,
@@ -329,11 +330,13 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
         if (!currentCard) return;
 
         if (e.code === 'Space') {
-          e.preventDefault();
-          setMaskOverrides((prev) => ({
-            ...prev,
-            [currentCard.id]: !(prev[currentCard.id] ?? progress.recallMask),
-          }));
+          if (progress.recallMask !== 'off') {
+            e.preventDefault();
+            setMaskOverrides((prev) => ({
+              ...prev,
+              [currentCard.id]: !prev[currentCard.id],
+            }));
+          }
         } else if (e.key === '1') {
           e.preventDefault();
           onMarkWord(currentCard.id, 'learning', true);
@@ -537,7 +540,10 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
 
           {cards.map((card, i) => {
             const status = getWordStatus(progress, card.id);
-            const isMasked = maskOverrides[card.id] ?? progress.recallMask;
+            const maskState = computeWordCardMask(
+              progress.recallMask,
+              maskOverrides[card.id]
+            );
             const cleanedDef = cleanDefinition(card.definition);
             const showSynonym =
               card.synonym &&
@@ -677,16 +683,57 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                   {/* Centerpiece Headword & Framed Card Lore Box */}
                   <div className="relative my-auto py-3 min-h-0 flex flex-col justify-center">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
-                        <h2 className="font-display text-3xl sm:text-[42px] leading-[1.08] font-semibold tracking-tight text-[#141413]">
-                          {card.word}
-                        </h2>
-                        {card.phonetic && (
-                          <span className="font-mono-tabular text-xs sm:text-sm text-[#64645E]">
-                            {card.phonetic}
-                          </span>
-                        )}
-                      </div>
+                      {maskState.hideWord ? (
+                        <button
+                          type="button"
+                          data-testid={
+                            i === activeCardIndex ? 'wordlist-reveal-word-btn' : undefined
+                          }
+                          tabIndex={i === activeCardIndex ? 0 : -1}
+                          aria-label="显示英文单词"
+                          title="显示英文单词 (Space)"
+                          onClick={() =>
+                            setMaskOverrides((prev) => ({
+                              ...prev,
+                              [card.id]: true,
+                            }))
+                          }
+                          className="min-h-[42px] px-5 py-2 rounded-md border border-dashed border-[#CFCFC7] bg-[#FAF9F5] hover:border-[#1E3A8A] text-[#1E3A8A] transition-colors inline-flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+                        >
+                          <Eye className="w-5 h-5" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0 animate-paper-unmask">
+                          <h2 className="font-display text-3xl sm:text-[42px] leading-[1.08] font-semibold tracking-tight text-[#141413]">
+                            {card.word}
+                          </h2>
+                          {card.phonetic && (
+                            <span className="font-mono-tabular text-xs sm:text-sm text-[#64645E]">
+                              {card.phonetic}
+                            </span>
+                          )}
+                          {progress.recallMask === 'word' && (
+                            <button
+                              type="button"
+                              data-testid={
+                                i === activeCardIndex ? 'wordlist-hide-word-btn' : undefined
+                              }
+                              tabIndex={i === activeCardIndex ? 0 : -1}
+                              aria-label="隐藏英文单词"
+                              title="隐藏英文单词 (Space)"
+                              onClick={() =>
+                                setMaskOverrides((prev) => ({
+                                  ...prev,
+                                  [card.id]: false,
+                                }))
+                              }
+                              className="p-1 rounded text-[#64645E] hover:text-[#141413] hover:bg-[#ECECE7]/60 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+                            >
+                              <EyeOff className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      )}
 
                       <button
                         type="button"
@@ -711,16 +758,19 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                     {/* Framed Effect/Lore Box (Yu-Gi-Oh inspired clean editorial card text box) */}
                     <div className="mt-3 sm:mt-4 rounded-md border border-[#E5E4DE] bg-[#FAF9F5]/80 p-3.5 sm:p-4">
                       <div>
-                        {isMasked ? (
+                        {maskState.hideMeaning ? (
                           <button
                             type="button"
-                            data-testid="wordlist-reveal-btn"
+                            data-testid={
+                              i === activeCardIndex ? 'wordlist-reveal-btn' : undefined
+                            }
+                            tabIndex={i === activeCardIndex ? 0 : -1}
                             aria-label="显示释义"
-                            title="显示释义"
+                            title="显示释义 (Space)"
                             onClick={() =>
                               setMaskOverrides((prev) => ({
                                 ...prev,
-                                [card.id]: false,
+                                [card.id]: true,
                               }))
                             }
                             className="w-full py-2.5 rounded border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] text-[#1E3A8A] transition-colors flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
@@ -732,21 +782,26 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                             <p className="text-[15px] sm:text-base leading-relaxed font-medium text-[#141413]">
                               {cleanedDef}
                             </p>
-                            <button
-                              type="button"
-                              data-testid="wordlist-hide-btn"
-                              aria-label="隐藏释义"
-                              title="隐藏释义"
-                              onClick={() =>
-                                setMaskOverrides((prev) => ({
-                                  ...prev,
-                                  [card.id]: true,
-                                }))
-                              }
-                              className="p-1 rounded text-[#64645E] hover:text-[#141413] hover:bg-[#ECECE7]/60 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
-                            >
-                              <EyeOff className="w-4 h-4" aria-hidden="true" />
-                            </button>
+                            {progress.recallMask === 'meaning' && (
+                              <button
+                                type="button"
+                                data-testid={
+                                  i === activeCardIndex ? 'wordlist-hide-btn' : undefined
+                                }
+                                tabIndex={i === activeCardIndex ? 0 : -1}
+                                aria-label="隐藏释义"
+                                title="隐藏释义 (Space)"
+                                onClick={() =>
+                                  setMaskOverrides((prev) => ({
+                                    ...prev,
+                                    [card.id]: false,
+                                  }))
+                                }
+                                className="p-1 rounded text-[#64645E] hover:text-[#141413] hover:bg-[#ECECE7]/60 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+                              >
+                                <EyeOff className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -757,12 +812,24 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                             “
                             {exampleSegments.map((seg, idx) =>
                               seg.matched ? (
-                                <span
-                                  key={idx}
-                                  className="not-italic font-semibold text-[#1E3A8A] underline decoration-[#1E3A8A]/35 underline-offset-4"
-                                >
-                                  {seg.text}
-                                </span>
+                                maskState.hideWord ? (
+                                  <span
+                                    key={idx}
+                                    data-testid={
+                                      i === activeCardIndex ? 'example-word-blank' : undefined
+                                    }
+                                    className="not-italic font-mono-tabular font-medium text-[#1E3A8A]/70 border-b-2 border-[#1E3A8A]/45 px-1.5 tracking-widest"
+                                  >
+                                    _____
+                                  </span>
+                                ) : (
+                                  <span
+                                    key={idx}
+                                    className="not-italic font-semibold text-[#1E3A8A] underline decoration-[#1E3A8A]/35 underline-offset-4"
+                                  >
+                                    {seg.text}
+                                  </span>
+                                )
                               ) : (
                                 <React.Fragment key={idx}>{seg.text}</React.Fragment>
                               )
@@ -785,7 +852,7 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                           </button>
                         </div>
 
-                        {card.exampleZh && !isMasked && (
+                        {card.exampleZh && !maskState.hideMeaning && (
                           <p className="text-xs sm:text-[13px] leading-relaxed text-[#575751] mt-1.5">
                             {card.exampleZh}
                           </p>

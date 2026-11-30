@@ -99,35 +99,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
 
-        {/* Hide Answer By Default */}
-        <div className="flex items-center justify-between gap-4 pt-4 border-t border-dashed border-[#2b2926]/15 dark:border-white/15">
-          <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-            默认隐藏答案
-          </p>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={settings.hideAnswerByDefault}
-            onClick={() =>
-              onUpdateSettings({
-                ...settings,
-                hideAnswerByDefault: !settings.hideAnswerByDefault,
-              })
-            }
-            className={`w-11 h-6 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
-              settings.hideAnswerByDefault
-                ? 'bg-[#2b2926] dark:bg-[#f59e0b]'
-                : 'bg-[#d6d0c4] dark:bg-[#4a453e]'
-            }`}
-          >
-            <span
-              className={`block w-5 h-5 rounded-full bg-[#ffffff] transition-transform ${
-                settings.hideAnswerByDefault ? 'translate-x-5' : 'translate-x-0'
-              }`}
-            />
-          </button>
-        </div>
-
         {/* Preferred Collection Layout */}
         <div className="flex items-center justify-between gap-4 pt-4 border-t border-dashed border-[#2b2926]/15 dark:border-white/15">
           <p className="text-sm font-semibold text-[#2b2926] dark:text-[#f5f2e8]">

@@ -3,6 +3,8 @@ import { WordCardSpec } from '../data/wordlist';
 export type WordMasteryStatus = 'unseen' | 'learning' | 'mastered';
 export type DeckFilterMode = 'all' | 'unmastered' | 'learning' | 'mastered';
 export type ImpactTier = 'none' | 'breakthrough' | 'combo' | 'milestone';
+export type RecallMaskMode = 'off' | 'meaning' | 'word';
+export type WordOrderMode = 'sequential' | 'shuffle';
 
 export interface WordRecord {
   status: WordMasteryStatus;
@@ -20,7 +22,8 @@ export interface LearningProgressState {
   dailyReviewedCount: number;
   dailyGoal: number;
   soundEnabled: boolean;
-  recallMask: boolean;
+  recallMask: RecallMaskMode;
+  wordOrder: WordOrderMode;
 }
 
 export interface LearningOutcomeEvent {
@@ -87,6 +90,47 @@ export function cleanDefinition(raw: string): string {
     .trim();
 }
 
+export function normalizeRecallMaskMode(raw: unknown): RecallMaskMode {
+  if (raw === 'meaning' || raw === 'word' || raw === 'off') {
+    return raw;
+  }
+  if (raw === true) {
+    return 'meaning';
+  }
+  return 'off';
+}
+
+export interface WordCardMaskState {
+  hideWord: boolean;
+  hideMeaning: boolean;
+  isMaskedMode: boolean;
+}
+
+export function computeWordCardMask(
+  mode: RecallMaskMode,
+  revealedOverride?: boolean
+): WordCardMaskState {
+  if (mode === 'meaning') {
+    return {
+      hideWord: false,
+      hideMeaning: revealedOverride !== true,
+      isMaskedMode: true,
+    };
+  }
+  if (mode === 'word') {
+    return {
+      hideWord: revealedOverride !== true,
+      hideMeaning: false,
+      isMaskedMode: true,
+    };
+  }
+  return {
+    hideWord: false,
+    hideMeaning: false,
+    isMaskedMode: false,
+  };
+}
+
 export function createInitialLearningState(
   nowMs: number = Date.now()
 ): LearningProgressState {
@@ -100,7 +144,8 @@ export function createInitialLearningState(
     dailyReviewedCount: 0,
     dailyGoal: DEFAULT_DAILY_GOAL,
     soundEnabled: true,
-    recallMask: false,
+    recallMask: 'off',
+    wordOrder: 'sequential',
   };
 }
 
@@ -507,6 +552,32 @@ export function recordHandClearBonus(
   };
 }
 
+export function orderWordsByMode(
+  words: WordCardSpec[],
+  mode: WordOrderMode,
+  seed: number = 1
+): WordCardSpec[] {
+  if (mode !== 'shuffle' || words.length <= 1) {
+    return words;
+  }
+
+  // Deterministic Mulberry32 PRNG keeps shuffled sequence stable across card grading updates
+  let s = (Math.floor(seed) >>> 0) || 1;
+  const nextRand = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const copy = [...words];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export function filterWordsByMode(
   words: WordCardSpec[],
   state: LearningProgressState,
@@ -573,19 +644,29 @@ export function highlightWordSegments(
     return [{ text: sentence, matched: false }];
   }
   const escaped = cleanTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const regex = new RegExp(`(\\b${escaped}(?:s|es|ed|ing|d|er|ly)?\\b)`, 'gi');
-  const parts = sentence.split(regex);
-  if (parts.length === 1) {
-    return [{ text: sentence, matched: false }];
+  const regex = new RegExp(`\\b${escaped}(?:s|es|ed|ing|d|er|ly)?\\b`, 'gi');
+  const segments: Array<{ text: string; matched: boolean }> = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(sentence)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({
+        text: sentence.slice(lastIndex, match.index),
+        matched: false,
+      });
+    }
+    if (match[0].length > 0) {
+      segments.push({ text: match[0], matched: true });
+    }
+    lastIndex = match.index + match[0].length;
+    if (match[0].length === 0) {
+      regex.lastIndex += 1;
+    }
   }
-  return parts
-    .filter((p) => p.length > 0)
-    .map((part, idx) => ({
-      text: part,
-      matched:
-        idx % 2 === 1 ||
-        new RegExp(`^${escaped}(?:s|es|ed|ing|d|er|ly)?$`, 'i').test(part),
-    }));
+  if (lastIndex < sentence.length) {
+    segments.push({ text: sentence.slice(lastIndex), matched: false });
+  }
+  return segments.length > 0 ? segments : [{ text: sentence, matched: false }];
 }
 
 export function loadLearningProgress(
@@ -631,8 +712,8 @@ export function loadLearningProgress(
           : DEFAULT_DAILY_GOAL,
       soundEnabled:
         typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
-      recallMask:
-        typeof parsed.recallMask === 'boolean' ? parsed.recallMask : false,
+      recallMask: normalizeRecallMaskMode(parsed.recallMask),
+      wordOrder: parsed.wordOrder === 'shuffle' ? 'shuffle' : 'sequential',
     };
     return normalizeDailyBucket(merged, nowMs);
   } catch {

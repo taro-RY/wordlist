@@ -4,8 +4,6 @@ import {
   ArrowRight,
   Bookmark,
   Check,
-  Eye,
-  EyeOff,
   ListOrdered,
   RotateCcw,
 } from 'lucide-react';
@@ -57,16 +55,12 @@ export const Flashcard: React.FC<FlashcardProps> = ({
   );
   const card = cards[currentIndex] ?? cards[0];
 
-  const [answerVisible, setAnswerVisible] = useState<boolean>(
-    !userState.settings.hideAnswerByDefault
-  );
   const [jumpOpen, setJumpOpen] = useState<boolean>(false);
 
-  // Reset reveal state cleanly whenever switching cards
+  // Close quick jump dropdown cleanly whenever switching cards
   useEffect(() => {
-    setAnswerVisible(!userState.settings.hideAnswerByDefault);
     setJumpOpen(false);
-  }, [card?.id, userState.settings.hideAnswerByDefault]);
+  }, [card?.id]);
 
   const canPrev = currentIndex > 0;
   const canNext = currentIndex < cards.length - 1;
@@ -83,7 +77,7 @@ export const Flashcard: React.FC<FlashcardProps> = ({
     }
   }, [canNext, cards, currentIndex, onSelectCard]);
 
-  // Keyboard navigation: Left/Right cards, Space toggle answer, F favorite
+  // Keyboard navigation: Left/Right cards, F favorite
   useEffect(() => {
     if (disabled || !card) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -103,9 +97,6 @@ export const Flashcard: React.FC<FlashcardProps> = ({
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         goNext();
-      } else if (e.code === 'Space') {
-        e.preventDefault();
-        setAnswerVisible((v) => !v);
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         onToggleFavorite(card.id);
@@ -270,62 +261,40 @@ export const Flashcard: React.FC<FlashcardProps> = ({
           </p>
         </div>
 
-        {/* Answer Area (Active Recall Conceal / Reveal) */}
+        {/* Answer / Analysis Area (Displayed directly for math, 408, and subject notes) */}
         <div className="pt-5 border-t border-dashed border-[#2b2926]/20 dark:border-white/15">
-          {!answerVisible ? (
-            <button
-              type="button"
-              data-testid="reveal-answer-btn"
-              onClick={() => setAnswerVisible(true)}
-              aria-label="显示答案 (Space)"
-              title="显示答案 (Space)"
-              className="w-full py-6 rounded-2xl border-2 border-dashed border-[#2b2926]/35 dark:border-[#6b6358] bg-[#fffef2] dark:bg-[#1d1b18] hover:border-[#b45309] dark:hover:border-[#fbbf24] text-[#b45309] dark:text-[#fbbf24] transition-colors flex items-center justify-center cursor-pointer"
-            >
-              <Eye className="w-6 h-6" aria-hidden="true" />
-            </button>
-          ) : (
-            <div data-testid="card-answer-body" className="space-y-4 animate-paper-unmask">
-              <div className="flex items-center justify-between">
-                <span className="font-hand text-lg text-[#b45309] dark:text-[#fbbf24]">
-                  参考解析
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setAnswerVisible(false)}
-                  aria-label="隐藏答案 (Space)"
-                  title="隐藏答案 (Space)"
-                  className="p-1.5 rounded-full text-[#5c5852] dark:text-[#b5afa4] hover:text-[#2b2926] dark:hover:text-[#f5f2e8] hover:bg-[#fffef2] dark:hover:bg-[#1d1b18] transition-colors cursor-pointer"
-                >
-                  <EyeOff className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-
-              {card.type === 'formula' && card.formula && (
-                <FormulaCard payload={card.formula} />
-              )}
-              {card.type === 'code' && card.code && (
-                <CodeCard payload={card.code} />
-              )}
-              {card.type === 'concept' && card.concept && (
-                <ConceptCard payload={card.concept} />
-              )}
-              {card.type === 'comparison' && card.comparison && (
-                <ComparisonCard payload={card.comparison} />
-              )}
-              {card.type === 'standard' && card.standard && (
-                <div className="space-y-3">
-                  <p className="text-sm sm:text-base text-[#2b2926] dark:text-[#f5f2e8] leading-relaxed font-medium">
-                    <MathText text={card.standard.answer} />
-                  </p>
-                  {card.standard.notes && (
-                    <p className="text-xs sm:text-sm text-[#5c5852] dark:text-[#b5afa4] leading-relaxed pt-2 border-t border-dashed border-[#2b2926]/15 dark:border-white/15">
-                      <MathText text={card.standard.notes} />
-                    </p>
-                  )}
-                </div>
-              )}
+          <div data-testid="card-answer-body" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="font-hand text-lg text-[#b45309] dark:text-[#fbbf24]">
+                参考解析
+              </span>
             </div>
-          )}
+
+            {card.type === 'formula' && card.formula && (
+              <FormulaCard payload={card.formula} />
+            )}
+            {card.type === 'code' && card.code && (
+              <CodeCard payload={card.code} />
+            )}
+            {card.type === 'concept' && card.concept && (
+              <ConceptCard payload={card.concept} />
+            )}
+            {card.type === 'comparison' && card.comparison && (
+              <ComparisonCard payload={card.comparison} />
+            )}
+            {card.type === 'standard' && card.standard && (
+              <div className="space-y-3">
+                <p className="text-sm sm:text-base text-[#2b2926] dark:text-[#f5f2e8] leading-relaxed font-medium">
+                  <MathText text={card.standard.answer} />
+                </p>
+                {card.standard.notes && (
+                  <p className="text-xs sm:text-sm text-[#5c5852] dark:text-[#b5afa4] leading-relaxed pt-2 border-t border-dashed border-[#2b2926]/15 dark:border-white/15">
+                    <MathText text={card.standard.notes} />
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Bottom Action Strip */}

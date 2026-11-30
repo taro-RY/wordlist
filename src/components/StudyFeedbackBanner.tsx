@@ -10,9 +10,9 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { StudyFolioVolumeSpec } from '../data/studyFolios';
 import {
   DeckFilterMode,
-  FolioSessionSpec,
   LearningOutcomeEvent,
   LearningProgressState,
   StudyStatsSummary,
@@ -26,14 +26,14 @@ interface StudyFeedbackBannerProps {
   deckFilter: DeckFilterMode;
   filteredCount: number;
   isChallengeHand: boolean;
-  activeSession?: FolioSessionSpec;
-  activeSessionIndex: number;
-  totalSessions: number;
+  activeVolume?: StudyFolioVolumeSpec;
+  activeVolumeIndex: number;
+  totalVolumes: number;
   lastOutcome: LearningOutcomeEvent | null;
   onChangeFilter: (filter: DeckFilterMode) => void;
   onDrawHand: () => void;
   onExitChallengeHand: () => void;
-  onSelectSession: (idx: number) => void;
+  onSelectVolume: (idx: number) => void;
   onToggleRecallMask: () => void;
   onToggleSound: () => void;
 }
@@ -52,14 +52,14 @@ export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
   deckFilter,
   filteredCount,
   isChallengeHand,
-  activeSession,
-  activeSessionIndex,
-  totalSessions,
+  activeVolume,
+  activeVolumeIndex,
+  totalVolumes,
   lastOutcome,
   onChangeFilter,
   onDrawHand,
   onExitChallengeHand,
-  onSelectSession,
+  onSelectVolume,
   onToggleRecallMask,
   onToggleSound,
 }) => {
@@ -74,50 +74,62 @@ export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
       className="w-full border-b border-[#E3E2DC] bg-[#F8F7F3]/90 px-4 sm:px-8 py-2 shrink-0 z-20"
     >
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/* Left: Clean unboxed tabular progress readout */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#575751]">
-          <span className="font-medium text-[#141413] whitespace-nowrap">
-            {stats.rankTitle}
-          </span>
-          <span aria-hidden="true" className="text-[#CFCFC7]">·</span>
-          <span className="font-mono-tabular whitespace-nowrap">
-            已掌握 <strong className="font-medium text-[#141413]">{stats.masteredCount}</strong>/{stats.totalWords}
-          </span>
-          <span aria-hidden="true" className="text-[#CFCFC7]">·</span>
-          <span className="font-mono-tabular whitespace-nowrap">
-            待强化 <strong className="font-medium text-[#9A3412]">{stats.learningCount}</strong>
-          </span>
-          <span aria-hidden="true" className="hidden sm:inline text-[#CFCFC7]">·</span>
-          <span
-            data-testid="streak-counter"
-            className={`inline-flex items-center gap-1 font-mono-tabular whitespace-nowrap ${
-              progress.streak >= 3 ? 'text-[#1E3A8A] font-medium' : 'text-[#575751]'
-            }`}
-          >
-            <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>连胜 ×{progress.streak}</span>
-          </span>
-          <span aria-hidden="true" className="hidden md:inline text-[#CFCFC7]">·</span>
-          <span
-            data-testid="xp-counter"
-            className="hidden md:inline font-mono-tabular whitespace-nowrap"
-          >
-            {progress.xp} XP
-          </span>
-          <span aria-hidden="true" className="hidden lg:inline text-[#CFCFC7]">·</span>
-          <span className="hidden lg:inline-flex items-center gap-2 font-mono-tabular whitespace-nowrap">
-            <span>今日 {progress.dailyReviewedCount}/{progress.dailyGoal}</span>
-            <span
-              aria-hidden="true"
-              className="inline-block w-14 h-1.5 rounded-full bg-[#E3E2DC] overflow-hidden"
-            >
-              <span
-                className="block h-full bg-[#1E3A8A] transition-transform duration-200 origin-left"
-                style={{ transform: `scaleX(${dailyPct / 100})` }}
-              />
+        {/* Left: Clean unboxed readout */}
+        {viewMode === 'wordlist' ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#575751]">
+            <span className="font-medium text-[#141413] whitespace-nowrap">
+              {stats.rankTitle}
             </span>
-          </span>
-        </div>
+            <span aria-hidden="true" className="text-[#CFCFC7]">·</span>
+            <span className="font-mono-tabular whitespace-nowrap">
+              已掌握 <strong className="font-medium text-[#141413]">{stats.masteredCount}</strong>/{stats.totalWords}
+            </span>
+            <span aria-hidden="true" className="text-[#CFCFC7]">·</span>
+            <span className="font-mono-tabular whitespace-nowrap">
+              待强化 <strong className="font-medium text-[#9A3412]">{stats.learningCount}</strong>
+            </span>
+            <span aria-hidden="true" className="hidden sm:inline text-[#CFCFC7]">·</span>
+            <span
+              data-testid="streak-counter"
+              className={`inline-flex items-center gap-1 font-mono-tabular whitespace-nowrap ${
+                progress.streak >= 3 ? 'text-[#1E3A8A] font-medium' : 'text-[#575751]'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>连胜 ×{progress.streak}</span>
+            </span>
+            <span aria-hidden="true" className="hidden md:inline text-[#CFCFC7]">·</span>
+            <span
+              data-testid="xp-counter"
+              className="hidden md:inline font-mono-tabular whitespace-nowrap"
+            >
+              {progress.xp} XP
+            </span>
+            <span aria-hidden="true" className="hidden lg:inline text-[#CFCFC7]">·</span>
+            <span className="hidden lg:inline-flex items-center gap-2 font-mono-tabular whitespace-nowrap">
+              <span>今日 {progress.dailyReviewedCount}/{progress.dailyGoal}</span>
+              <span
+                aria-hidden="true"
+                className="inline-block w-14 h-1.5 rounded-full bg-[#E3E2DC] overflow-hidden"
+              >
+                <span
+                  className="block h-full bg-[#1E3A8A] transition-transform duration-200 origin-left"
+                  style={{ transform: `scaleX(${dailyPct / 100})` }}
+                />
+              </span>
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2.5 text-xs text-[#575751] min-w-0">
+            <span className="font-medium text-[#141413] whitespace-nowrap shrink-0">
+              图解卷册
+            </span>
+            <span aria-hidden="true" className="hidden md:inline text-[#CFCFC7]">·</span>
+            <span className="hidden md:inline truncate max-w-md">
+              {activeVolume?.subtitle}
+            </span>
+          </div>
+        )}
 
         {/* Right: Mode-specific study controls */}
         <div className="flex flex-wrap items-center gap-2 ml-auto">
@@ -199,8 +211,8 @@ export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                disabled={activeSessionIndex <= 0}
-                onClick={() => onSelectSession(activeSessionIndex - 1)}
+                disabled={activeVolumeIndex <= 0}
+                onClick={() => onSelectVolume(activeVolumeIndex - 1)}
                 aria-label="上一卷"
                 className="min-h-[32px] px-2 py-1 inline-flex items-center gap-1 text-xs font-medium rounded-md border border-[#DEDED8] bg-[#FFFFFF] text-[#141413] hover:border-[#141413] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
               >
@@ -209,13 +221,13 @@ export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
               </button>
 
               <span className="font-mono-tabular text-xs font-medium text-[#141413] px-1.5 whitespace-nowrap">
-                {activeSession?.title ?? '卷 01'} ({activeSessionIndex + 1}/{totalSessions})
+                卷 {activeVolume?.number ?? 'I'} · {activeVolume?.title ?? '408 数据结构图解'} ({activeVolumeIndex + 1}/{totalVolumes})
               </span>
 
               <button
                 type="button"
-                disabled={activeSessionIndex >= totalSessions - 1}
-                onClick={() => onSelectSession(activeSessionIndex + 1)}
+                disabled={activeVolumeIndex >= totalVolumes - 1}
+                onClick={() => onSelectVolume(activeVolumeIndex + 1)}
                 aria-label="下一卷"
                 className="min-h-[32px] px-2 py-1 inline-flex items-center gap-1 text-xs font-medium rounded-md border border-[#DEDED8] bg-[#FFFFFF] text-[#141413] hover:border-[#141413] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
               >
@@ -225,23 +237,25 @@ export const StudyFeedbackBanner: React.FC<StudyFeedbackBannerProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onToggleRecallMask}
-            aria-pressed={progress.recallMask}
-            className={`min-h-[32px] px-2.5 py-1 flex items-center gap-1.5 text-[11px] sm:text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-              progress.recallMask
-                ? 'border-[#1E3A8A] bg-[#1E3A8A] text-[#FFFFFF]'
-                : 'border-[#DEDED8] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
-            }`}
-          >
-            {progress.recallMask ? (
-              <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span>默背遮罩</span>
-          </button>
+          {viewMode === 'wordlist' && (
+            <button
+              type="button"
+              onClick={onToggleRecallMask}
+              aria-pressed={progress.recallMask}
+              className={`min-h-[32px] px-2.5 py-1 flex items-center gap-1.5 text-[11px] sm:text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                progress.recallMask
+                  ? 'border-[#1E3A8A] bg-[#1E3A8A] text-[#FFFFFF]'
+                  : 'border-[#DEDED8] bg-[#FFFFFF] text-[#141413] hover:border-[#141413]'
+              }`}
+            >
+              {progress.recallMask ? (
+                <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>默背遮罩</span>
+            </button>
+          )}
 
           <button
             type="button"

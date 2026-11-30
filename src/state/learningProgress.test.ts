@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORDLIST_CARDS, WordCardSpec } from '../data/wordlist';
+import { STUDY_FOLIO_VOLUMES } from '../data/studyFolios';
 import {
   buildFolioSessions,
   cleanDefinition,
@@ -8,8 +9,11 @@ import {
   createInitialLearningState,
   drawChallengeHand,
   filterWordsByMode,
+  findNextUngradedCardIndex,
+  getPlateStatus,
   highlightWordSegments,
   normalizeDailyBucket,
+  recordFolioPlateReview,
   recordHandClearBonus,
   recordWordReview,
 } from './learningProgress';
@@ -65,23 +69,89 @@ test('impactTier triggers selectively on 3x combos, breakthroughs, and milestone
   assert.ok(r5.event.xpDelta >= 18);
 });
 
-test('drawChallengeHand prioritizes learning words first, then unseen words', () => {
+test('drawChallengeHand draws randomly across unmastered words without repeating excluded rounds', () => {
   const t0 = new Date('2026-11-27T10:00:00Z').getTime();
   let state = createInitialLearningState(t0);
+  // Mark several words learning and one mastered
   state = recordWordReview(state, SAMPLE_WORDS[5].id, 'learning', SAMPLE_WORDS, t0).nextState;
   state = recordWordReview(state, SAMPLE_WORDS[6].id, 'learning', SAMPLE_WORDS, t0 + 10).nextState;
   state = recordWordReview(state, SAMPLE_WORDS[0].id, 'mastered', SAMPLE_WORDS, t0 + 20).nextState;
 
-  const hand = drawChallengeHand(SAMPLE_WORDS, state, 5, () => 0.5);
-  assert.equal(hand.length, 5);
-  const firstTwoIds = hand.slice(0, 2).map((c) => c.id);
-  assert.ok(firstTwoIds.includes(SAMPLE_WORDS[5].id));
-  assert.ok(firstTwoIds.includes(SAMPLE_WORDS[6].id));
-  assert.ok(!hand.some((c) => c.id === SAMPLE_WORDS[0].id), 'Mastered words should wait until learning/unseen run out');
+  // Deterministic pseudo-random generator
+  let seed = 42;
+  const nextRng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+
+  const seenAcrossRounds = new Set<string>();
+  let lastHandIds: string[] = [];
+
+  // Draw 6 consecutive rounds of 5 cards (30 unique unmastered cards out of 34 unmastered)
+  for (let round = 0; round < 6; round++) {
+    const hand = drawChallengeHand(SAMPLE_WORDS, state, 5, nextRng, {
+      excludeIds: seenAcrossRounds,
+      lastHandIds,
+    });
+    assert.equal(hand.length, 5);
+    for (const card of hand) {
+      assert.notEqual(
+        card.id,
+        SAMPLE_WORDS[0].id,
+        'Mastered words should wait until unmastered words run out'
+      );
+      assert.equal(
+        seenAcrossRounds.has(card.id),
+        false,
+        `Round ${round + 1} repeated previously drawn card ${card.id}`
+      );
+    }
+    lastHandIds = hand.map((c) => c.id);
+    for (const id of lastHandIds) {
+      seenAcrossRounds.add(id);
+    }
+  }
+
+  // Round 7 only has 4 fresh unmastered cards left, so it takes all 4 + 1 recycled (not in lastHandIds)
+  const round7 = drawChallengeHand(SAMPLE_WORDS, state, 5, nextRng, {
+    excludeIds: seenAcrossRounds,
+    lastHandIds,
+  });
+  assert.equal(round7.length, 5);
+  assert.equal(new Set(round7.map((c) => c.id)).size, 5);
+  for (const card of round7) {
+    assert.equal(
+      lastHandIds.includes(card.id),
+      false,
+      'Recycled round should avoid immediate previous hand cards'
+    );
+  }
 
   const clearRes = recordHandClearBonus(state, 5, t0 + 100);
   assert.equal(clearRes.event.impactTier, 'milestone');
   assert.equal(clearRes.nextState.xp, state.xp + 25);
+});
+
+test('findNextUngradedCardIndex finds next ungraded card or wraps around to skipped earlier cards', () => {
+  const hand = SAMPLE_WORDS.slice(0, 5);
+  assert.equal(
+    findNextUngradedCardIndex(hand, { [hand[0].id]: true }, hand[0].id),
+    1
+  );
+  // User skipped index 2 and graded index 4 (last card): should wrap to index 2!
+  const skippedGraded = {
+    [hand[0].id]: true,
+    [hand[1].id]: true,
+    [hand[3].id]: true,
+    [hand[4].id]: true,
+  };
+  assert.equal(findNextUngradedCardIndex(hand, skippedGraded, hand[4].id), 2);
+  // All graded -> null
+  const allGraded = {
+    ...skippedGraded,
+    [hand[2].id]: true,
+  };
+  assert.equal(findNextUngradedCardIndex(hand, allGraded, hand[2].id), null);
 });
 
 test('buildFolioSessions creates 15-word chapters and prepends dynamic review queue when words are marked learning', () => {
@@ -130,4 +200,38 @@ test('highlightWordSegments highlights inflected target words safely', () => {
     'abide'
   );
   assert.ok(segments.some((s) => s.matched && /abides/i.test(s.text)));
+});
+
+test('STUDY_FOLIO_VOLUMES provides 4 curated study volumes with valid visual plates and specs', () => {
+  assert.equal(STUDY_FOLIO_VOLUMES.length, 4);
+  const seenIds = new Set<string>();
+  for (const vol of STUDY_FOLIO_VOLUMES) {
+    assert.ok(vol.plates.length >= 4, `Volume ${vol.id} should have at least 4 plates`);
+    for (const plate of vol.plates) {
+      assert.equal(seenIds.has(plate.id), false, `Duplicate plate id ${plate.id}`);
+      seenIds.add(plate.id);
+      assert.ok(
+        Boolean(plate.diagramType) || Boolean(plate.imageUrl),
+        `Plate ${plate.id} must have either a diagramType or imageUrl`
+      );
+      assert.equal(plate.versoSpecs.length, 4, `Plate ${plate.id} should have 4 specs`);
+    }
+  }
+});
+
+test('recordFolioPlateReview persists plate mastery independently from 211-word stats', () => {
+  const t0 = new Date('2026-11-29T10:00:00Z').getTime();
+  let state = createInitialLearningState(t0);
+  const plateId = STUDY_FOLIO_VOLUMES[0].plates[0].id;
+
+  const r1 = recordFolioPlateReview(state, plateId, 'learning', t0);
+  state = r1.nextState;
+  assert.equal(getPlateStatus(state, plateId), 'learning');
+  assert.equal(computeStudyStats(state, SAMPLE_WORDS).learningCount, 0);
+
+  const r2 = recordFolioPlateReview(state, plateId, 'mastered', t0 + 100);
+  state = r2.nextState;
+  assert.equal(getPlateStatus(state, plateId), 'mastered');
+  assert.equal(r2.event.impactTier, 'breakthrough');
+  assert.equal(computeStudyStats(state, SAMPLE_WORDS).masteredCount, 0);
 });

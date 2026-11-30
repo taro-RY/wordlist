@@ -6,14 +6,16 @@ import { ImpactSignal } from './ImpactFxOverlay';
 import { StudyFeedbackBanner } from './StudyFeedbackBanner';
 import { AppViewMode, TopBar } from './TopBar';
 import { WordlistDeck } from './WordlistDeck';
+import { STUDY_FOLIO_VOLUMES } from '../data/studyFolios';
 import { WORDLIST_CARDS, WordCardSpec } from '../data/wordlist';
 import { FeelPreset } from '../physics/bookFlipPhysics';
 import {
-  buildFolioSessions,
   computeStudyStats,
   DeckFilterMode,
   drawChallengeHand,
   filterWordsByMode,
+  findNextUngradedCardIndex,
+  getWordStatus,
   HAND_DRAW_COUNT,
   LearningOutcomeEvent,
   LearningProgressState,
@@ -45,7 +47,7 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
 
   const [viewMode, setViewMode] = useState<AppViewMode>('wordlist');
   const [deckFilter, setDeckFilter] = useState<DeckFilterMode>('all');
-  const [activeSessionId, setActiveSessionId] = useState<string>('session-01');
+  const [activeVolumeIndex, setActiveVolumeIndex] = useState<number>(0);
   const [currentFolioPage, setCurrentFolioPage] = useState<number>(0);
   const [currentWordIndex, setCurrentWordIndex] = useState<number>(0);
   const [feel, setFeel] = useState<FeelPreset>('weighted');
@@ -53,6 +55,8 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
 
   const [challengeHand, setChallengeHand] = useState<WordCardSpec[] | null>(null);
   const [challengeGradedIds, setChallengeGradedIds] = useState<Record<string, boolean>>({});
+  const [challengeDrawnHistory, setChallengeDrawnHistory] = useState<string[]>([]);
+  const [lastChallengeHandIds, setLastChallengeHandIds] = useState<string[]>([]);
   const [dealEpoch, setDealEpoch] = useState<number>(1);
 
   const [progress, setProgress] = useState<LearningProgressState>(() =>
@@ -97,18 +101,8 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
     challengeHand.length > 0 &&
     Object.keys(challengeGradedIds).length >= challengeHand.length;
 
-  const folioSessions = useMemo(
-    () => buildFolioSessions(WORDLIST_CARDS, progress),
-    [progress]
-  );
-
-  const activeSessionIndex = useMemo(() => {
-    const found = folioSessions.findIndex((s) => s.id === activeSessionId);
-    return found !== -1 ? found : 0;
-  }, [activeSessionId, folioSessions]);
-
-  const activeSession = folioSessions[activeSessionIndex];
-  const totalFolioLeaves = activeSession?.cards.length ?? 0;
+  const activeVolume = STUDY_FOLIO_VOLUMES[activeVolumeIndex] ?? STUDY_FOLIO_VOLUMES[0];
+  const totalFolioLeaves = activeVolume?.plates.length ?? 0;
 
   const activeTotalCount =
     viewMode === 'wordlist' ? activeWordCards.length : totalFolioLeaves;
@@ -197,6 +191,34 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
           triggerOutcomeAndImpact(bonus.event, progress.soundEnabled);
           return;
         }
+
+        setProgress(nextState);
+        triggerOutcomeAndImpact(event, progress.soundEnabled);
+
+        if (event.impactTier === 'none') {
+          if (status === 'mastered') {
+            playMasteredChime(event.newStreak, progress.soundEnabled);
+          } else if (status === 'learning') {
+            playReviewTap(progress.soundEnabled);
+          }
+        }
+
+        if (advanceNext) {
+          const currentIdx = challengeHand.findIndex((c) => c.id === wordId);
+          const nextUngradedIdx = findNextUngradedCardIndex(
+            challengeHand,
+            nextGraded,
+            wordId
+          );
+          if (nextUngradedIdx !== null) {
+            if (currentIdx >= 0 && nextUngradedIdx === currentIdx + 1) {
+              wordlistRef.current?.stepBy(1);
+            } else {
+              wordlistRef.current?.jumpTo(nextUngradedIdx);
+            }
+          }
+        }
+        return;
       }
 
       setProgress(nextState);
@@ -210,28 +232,18 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
         }
       }
 
-      if (advanceNext) {
-        if (viewMode === 'wordlist') {
-          const staysInList =
-            isChallengeHand ||
-            deckFilter === 'all' ||
-            (deckFilter === 'learning' && status === 'learning') ||
-            (deckFilter === 'mastered' && status === 'mastered') ||
-            (deckFilter === 'unmastered' && status !== 'mastered');
-          if (staysInList) {
-            wordlistRef.current?.stepBy(1);
-          }
-        } else {
-          const staysInSession =
-            !activeSession?.isReviewQueue || status === 'learning';
-          if (staysInSession) {
-            folioRef.current?.stepBy(1);
-          }
+      if (advanceNext && viewMode === 'wordlist') {
+        const staysInList =
+          deckFilter === 'all' ||
+          (deckFilter === 'learning' && status === 'learning') ||
+          (deckFilter === 'mastered' && status === 'mastered') ||
+          (deckFilter === 'unmastered' && status !== 'mastered');
+        if (staysInList) {
+          wordlistRef.current?.stepBy(1);
         }
       }
     },
     [
-      activeSession?.isReviewQueue,
       challengeGradedIds,
       challengeHand,
       deckFilter,
@@ -255,14 +267,29 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
   );
 
   const handleDrawHand = useCallback(() => {
-    const hand = drawChallengeHand(WORDLIST_CARDS, progress, HAND_DRAW_COUNT);
+    const historySet = new Set(challengeDrawnHistory);
+    const freshUnmasteredRemaining = WORDLIST_CARDS.filter(
+      (w) => getWordStatus(progress, w.id) !== 'mastered' && !historySet.has(w.id)
+    ).length;
+
+    const hand = drawChallengeHand(WORDLIST_CARDS, progress, HAND_DRAW_COUNT, Math.random, {
+      excludeIds: challengeDrawnHistory,
+      lastHandIds: lastChallengeHandIds,
+    });
+    const drawnIds = hand.map((c) => c.id);
+
     setViewMode('wordlist');
     setChallengeHand(hand);
     setChallengeGradedIds({});
+    setLastChallengeHandIds(drawnIds);
+    // Once all unmastered cards in the cycle have been drawn, start a fresh history cycle with this hand
+    setChallengeDrawnHistory((prev) =>
+      freshUnmasteredRemaining <= HAND_DRAW_COUNT ? drawnIds : [...prev, ...drawnIds]
+    );
     setCurrentWordIndex(0);
     setDealEpoch((n) => n + 1);
     playCardDealSound(hand.length, progress.soundEnabled);
-  }, [progress]);
+  }, [challengeDrawnHistory, lastChallengeHandIds, progress]);
 
   const handleExitChallengeHand = useCallback(() => {
     setChallengeHand(null);
@@ -271,16 +298,14 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
     setDealEpoch((n) => n + 1);
   }, []);
 
-  const handleSelectSession = useCallback(
-    (sessionIdx: number) => {
-      const target = folioSessions[sessionIdx];
-      if (target) {
-        setActiveSessionId(target.id);
-      }
-      setCurrentFolioPage(0);
-    },
-    [folioSessions]
-  );
+  const handleSelectVolume = useCallback((volumeIdx: number) => {
+    const bounded = Math.min(
+      Math.max(0, volumeIdx),
+      Math.max(0, STUDY_FOLIO_VOLUMES.length - 1)
+    );
+    setActiveVolumeIndex(bounded);
+    setCurrentFolioPage(0);
+  }, []);
 
   const handleJumpToStart = useCallback(() => {
     setViewMode('wordlist');
@@ -293,19 +318,13 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
   }, [progress.soundEnabled]);
 
   const handleOpenReviewQueue = useCallback(() => {
-    const reviewSession = folioSessions.find((s) => s.isReviewQueue);
-    if (viewMode === 'folio' && reviewSession) {
-      setActiveSessionId(reviewSession.id);
-      setCurrentFolioPage(0);
-    } else {
-      setChallengeHand(null);
-      setChallengeGradedIds({});
-      setViewMode('wordlist');
-      setDeckFilter('learning');
-      setCurrentWordIndex(0);
-      setDealEpoch((n) => n + 1);
-    }
-  }, [folioSessions, viewMode]);
+    setChallengeHand(null);
+    setChallengeGradedIds({});
+    setViewMode('wordlist');
+    setDeckFilter('learning');
+    setCurrentWordIndex(0);
+    setDealEpoch((n) => n + 1);
+  }, []);
 
   const handleChangeFeel = useCallback((nextFeel: FeelPreset) => {
     setFeel(nextFeel);
@@ -364,14 +383,14 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
         deckFilter={deckFilter}
         filteredCount={filteredWords.length}
         isChallengeHand={isChallengeHand}
-        activeSession={activeSession}
-        activeSessionIndex={activeSessionIndex}
-        totalSessions={folioSessions.length}
+        activeVolume={activeVolume}
+        activeVolumeIndex={activeVolumeIndex}
+        totalVolumes={STUDY_FOLIO_VOLUMES.length}
         lastOutcome={lastOutcome}
         onChangeFilter={handleChangeFilter}
         onDrawHand={handleDrawHand}
         onExitChallengeHand={handleExitChallengeHand}
-        onSelectSession={handleSelectSession}
+        onSelectVolume={handleSelectVolume}
         onToggleRecallMask={() =>
           setProgress((prev) => ({ ...prev, recallMask: !prev.recallMask }))
         }
@@ -386,6 +405,7 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
             ref={wordlistRef}
             cards={activeWordCards}
             totalCorpusCount={WORDLIST_CARDS.length}
+            remainingUnmasteredCount={stats.unseenCount + stats.learningCount}
             activeFilter={deckFilter}
             isChallengeHand={isChallengeHand}
             challengeCompleted={challengeCompleted}
@@ -404,16 +424,13 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
         ) : (
           <BookFolioDeck
             ref={folioRef}
-            sessions={folioSessions}
-            activeSessionIndex={activeSessionIndex}
+            volumes={STUDY_FOLIO_VOLUMES}
+            activeVolumeIndex={activeVolumeIndex}
             initialPage={currentFolioPage}
             feel={feel}
             disabled={isContentsOpen}
-            progress={progress}
-            impactSignal={impactSignal}
             onPageChange={setCurrentFolioPage}
-            onSelectSession={handleSelectSession}
-            onMarkWord={handleMarkWord}
+            onSelectVolume={handleSelectVolume}
           />
         )}
       </main>
@@ -433,12 +450,12 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
         isOpen={isContentsOpen}
         viewMode={viewMode}
         words={activeWordCards}
-        sessions={folioSessions}
-        activeSessionIndex={activeSessionIndex}
+        volumes={STUDY_FOLIO_VOLUMES}
+        activeVolumeIndex={activeVolumeIndex}
         currentFolioPage={currentFolioPage}
         currentWordIndex={activeCurrentIndex}
         progress={progress}
-        onSelectSession={handleSelectSession}
+        onSelectVolume={handleSelectVolume}
         onSelectFolioPage={(pageIdx) => {
           setCurrentFolioPage(pageIdx);
           folioRef.current?.jumpTo(pageIdx);

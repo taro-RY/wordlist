@@ -4,7 +4,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AgreeableMusicBar } from './components/AgreeableMusicBar';
 import { EnglishWordlistModule } from './components/EnglishWordlistModule';
+import { MusicProvider } from './components/MusicContext';
 import {
   CurtainPhase,
   FolioOpeningCurtain,
@@ -38,6 +40,14 @@ import {
 } from './types/knowledge';
 
 export default function App() {
+  return (
+    <MusicProvider>
+      <AppContent />
+    </MusicProvider>
+  );
+}
+
+function AppContent() {
   const [userState, setUserState] = useState<KnowledgeUserState>(() =>
     loadKnowledgeState()
   );
@@ -172,25 +182,22 @@ export default function App() {
     });
   }, []);
 
-  // Preserved 211-word 3D Wordlist & Study Folio Experience
-  if (route.view === 'english-folio') {
-    return (
-      <>
-        <EnglishWordlistModule
-          onBackToKnowledge={() => navigateTo({ view: 'dashboard' })}
-        />
-        <RouteCurtain
-          transitionKey={routeCurtain.key}
-          label={routeCurtain.label}
-          tone={routeCurtain.tone}
-        />
-      </>
-    );
-  }
-
   return (
     <>
-      <AppLayout
+      {route.view === 'english-folio' ? (
+        <>
+          <EnglishWordlistModule
+            onBackToKnowledge={() => navigateTo({ view: 'dashboard' })}
+          />
+          <RouteCurtain
+            transitionKey={routeCurtain.key}
+            label={routeCurtain.label}
+            tone={routeCurtain.tone}
+          />
+        </>
+      ) : (
+        <>
+          <AppLayout
         route={route}
         theme={userState.theme}
         favoritesCount={favoritesCount}
@@ -316,6 +323,10 @@ export default function App() {
         label={routeCurtain.label}
         tone={routeCurtain.tone}
       />
+        </>
+      )}
+
+      <AgreeableMusicBar isWordlistView={route.view === 'english-folio'} />
     </>
   );
 }

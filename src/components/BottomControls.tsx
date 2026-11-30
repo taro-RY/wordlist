@@ -41,7 +41,9 @@ export const BottomControls: React.FC<BottomControlsProps> = ({
     <footer className="h-14 w-full border-t border-[#DEDED8] bg-[#F4F4F1]/95 px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0 z-30">
       {/* Left: Concise shortcut hint */}
       <p className="hidden lg:block text-xs text-[#64645E] whitespace-nowrap">
-        1 再记一下 · 2 已掌握
+        {viewMode === 'wordlist'
+          ? '1 再记 · 2 已掌握 · R 朗读'
+          : '滚轮或 ↑ ↓ 翻阅图版'}
       </p>
 
       {/* Center: Tactile page/card navigation */}

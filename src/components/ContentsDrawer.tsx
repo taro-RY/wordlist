@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Check, RotateCcw, X } from 'lucide-react';
+import { StudyFolioVolumeSpec } from '../data/studyFolios';
 import { WordCardSpec } from '../data/wordlist';
 import {
   cleanDefinition,
   DeckFilterMode,
-  FolioSessionSpec,
+  getPlateStatus,
   getWordStatus,
   LearningProgressState,
 } from '../state/learningProgress';
@@ -14,12 +15,12 @@ interface ContentsDrawerProps {
   isOpen: boolean;
   viewMode: AppViewMode;
   words: WordCardSpec[];
-  sessions: FolioSessionSpec[];
-  activeSessionIndex: number;
+  volumes: StudyFolioVolumeSpec[];
+  activeVolumeIndex: number;
   currentFolioPage: number;
   currentWordIndex: number;
   progress: LearningProgressState;
-  onSelectSession: (sessionIndex: number) => void;
+  onSelectVolume: (volumeIndex: number) => void;
   onSelectFolioPage: (index: number) => void;
   onSelectWordIndex: (index: number) => void;
   onClose: () => void;
@@ -29,12 +30,12 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
   isOpen,
   viewMode,
   words,
-  sessions,
-  activeSessionIndex,
+  volumes,
+  activeVolumeIndex,
   currentFolioPage,
   currentWordIndex,
   progress,
-  onSelectSession,
+  onSelectVolume,
   onSelectFolioPage,
   onSelectWordIndex,
   onClose,
@@ -61,7 +62,7 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
 
   const isWordlist = viewMode === 'wordlist';
   const term = query.trim().toLowerCase();
-  const activeSession = sessions[activeSessionIndex];
+  const activeVolume = volumes[activeVolumeIndex];
 
   const filtered = isWordlist
     ? words
@@ -217,49 +218,42 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
             <div className="space-y-6 py-1">
               <div>
                 <p className="text-xs font-medium text-[#64645E] pb-2">
-                  选择学习分卷（共 {sessions.length} 卷）
+                  选择图谱分卷（共 {volumes.length} 卷）
                 </p>
                 <div className="divide-y divide-[#ECECE7]">
-                  {sessions.map((session, sIdx) => {
-                    const isCurrentSession = sIdx === activeSessionIndex;
-                    const masteredInSession = session.cards.filter(
-                      (c) => getWordStatus(progress, c.id) === 'mastered'
-                    ).length;
+                  {volumes.map((volume, vIdx) => {
+                    const isCurrentVolume = vIdx === activeVolumeIndex;
                     return (
                       <button
-                        key={session.id}
+                        key={volume.id}
                         type="button"
                         onClick={() => {
-                          onSelectSession(sIdx);
+                          onSelectVolume(vIdx);
                           onClose();
                         }}
                         className={`w-full text-left py-3 px-2 -mx-2 rounded-md transition-colors flex items-baseline justify-between gap-3 cursor-pointer ${
-                          isCurrentSession ? 'bg-[#F4F4F1]' : 'hover:bg-[#FAF9F5]'
+                          isCurrentVolume ? 'bg-[#F4F4F1]' : 'hover:bg-[#FAF9F5]'
                         }`}
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span
-                              className={`font-mono-tabular text-xs font-medium ${
-                                session.isReviewQueue
-                                  ? 'text-[#9A3412]'
-                                  : isCurrentSession
-                                    ? 'text-[#1E3A8A]'
-                                    : 'text-[#64645E]'
+                              className={`font-mono-tabular text-xs font-medium shrink-0 ${
+                                isCurrentVolume ? 'text-[#1E3A8A]' : 'text-[#64645E]'
                               }`}
                             >
-                              {session.number}
+                              卷 {volume.number}
                             </span>
                             <span className="font-medium text-sm text-[#141413] truncate">
-                              {session.title}
+                              {volume.title}
                             </span>
                           </div>
-                          <p className="text-xs text-[#64645E] mt-0.5 pl-6">
-                            {session.subtitle}
+                          <p className="text-xs text-[#64645E] mt-0.5 truncate">
+                            {volume.subtitle}
                           </p>
                         </div>
                         <span className="font-mono-tabular text-xs text-[#64645E] shrink-0">
-                          {masteredInSession}/{session.cards.length}
+                          {volume.plates.length} 幅
                         </span>
                       </button>
                     );
@@ -267,49 +261,41 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
                 </div>
               </div>
 
-              {activeSession && (
+              {activeVolume && (
                 <div className="pt-4 border-t border-[#DEDED8]">
                   <p className="text-xs font-medium text-[#64645E] pb-2">
-                    当前分卷词条 · {activeSession.title}
+                    当前分卷图版 · {activeVolume.title}
                   </p>
                   <div className="divide-y divide-[#ECECE7]">
-                    {activeSession.cards.map((card, cIdx) => {
-                      const isCurrent = currentFolioPage === cIdx;
-                      const status = getWordStatus(progress, card.id);
+                    {activeVolume.plates.map((plate, pIdx) => {
+                      const isCurrent = currentFolioPage === pIdx;
                       return (
                         <button
-                          key={card.id}
+                          key={plate.id}
                           type="button"
                           onClick={() => {
-                            onSelectFolioPage(cIdx);
+                            onSelectFolioPage(pIdx);
                             onClose();
                           }}
                           className={`w-full text-left py-2.5 px-2 -mx-2 rounded-md transition-colors flex items-baseline justify-between gap-3 cursor-pointer ${
                             isCurrent ? 'bg-[#F4F4F1]' : 'hover:bg-[#FAF9F5]'
                           }`}
                         >
-                          <div className="flex items-baseline gap-3 min-w-0">
-                            <span className="font-mono-tabular text-xs text-[#64645E] shrink-0">
-                              {card.index}
-                            </span>
-                            <span className="font-display text-base font-medium text-[#141413] truncate">
-                              {card.word}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline gap-2.5 min-w-0">
+                              <span className="font-mono-tabular text-xs text-[#64645E] shrink-0">
+                                {plate.number}
+                              </span>
+                              <span className="font-display text-sm font-medium text-[#141413] truncate">
+                                {plate.title}
+                              </span>
+                            </div>
+                            <span className="block text-[11px] text-[#64645E] pl-6 truncate">
+                              {plate.chapter}
                             </span>
                           </div>
-                          <span
-                            className={`text-[11px] shrink-0 ${
-                              status === 'mastered'
-                                ? 'text-[#1E3A8A]'
-                                : status === 'learning'
-                                  ? 'text-[#9A3412]'
-                                  : 'text-[#8A8A82]'
-                            }`}
-                          >
-                            {status === 'mastered'
-                              ? '已掌握'
-                              : status === 'learning'
-                                ? '待强化'
-                                : '未标记'}
+                          <span className="font-mono-tabular text-[11px] text-[#64645E] shrink-0">
+                            {plate.metaRight}
                           </span>
                         </button>
                       );
@@ -334,12 +320,12 @@ export const ContentsDrawer: React.FC<ContentsDrawerProps> = ({
             }}
             className="text-xs font-medium text-[#1E3A8A] hover:underline cursor-pointer py-2 px-1"
           >
-            {isWordlist ? '回到第 1 词' : '回到本卷第 1 页'}
+            {isWordlist ? '回到第 1 词' : '回到本卷第 1 图'}
           </button>
           <span className="font-mono-tabular text-xs text-[#64645E]">
             {isWordlist
               ? `${String(words.length).padStart(3, '0')} Terms`
-              : `${activeSession?.cards.length ?? 0} Cards`}
+              : `${activeVolume?.plates.length ?? 0} Plates`}
           </span>
         </div>
       </aside>

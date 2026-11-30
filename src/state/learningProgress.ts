@@ -12,6 +12,7 @@ export interface WordRecord {
 
 export interface LearningProgressState {
   records: Record<string, WordRecord>;
+  folioRecords: Record<string, WordMasteryStatus>;
   xp: number;
   streak: number;
   bestStreak: number;
@@ -91,6 +92,7 @@ export function createInitialLearningState(
 ): LearningProgressState {
   return {
     records: {},
+    folioRecords: {},
     xp: 0,
     streak: 0,
     bestStreak: 0,
@@ -120,6 +122,77 @@ export function getWordStatus(
   wordId: string
 ): WordMasteryStatus {
   return state.records[wordId]?.status ?? 'unseen';
+}
+
+export function getPlateStatus(
+  state: LearningProgressState,
+  plateId: string
+): WordMasteryStatus {
+  return state.folioRecords?.[plateId] ?? 'unseen';
+}
+
+export function recordFolioPlateReview(
+  rawState: LearningProgressState,
+  plateId: string,
+  targetStatus: WordMasteryStatus,
+  nowMs: number = Date.now()
+): { nextState: LearningProgressState; event: LearningOutcomeEvent } {
+  const base = normalizeDailyBucket(rawState, nowMs);
+  const prevStatus = getPlateStatus(base, plateId);
+  const nextFolioRecords: Record<string, WordMasteryStatus> = {
+    ...(base.folioRecords ?? {}),
+  };
+
+  if (targetStatus === 'unseen') {
+    delete nextFolioRecords[plateId];
+    return {
+      nextState: { ...base, folioRecords: nextFolioRecords },
+      event: {
+        id: nowMs,
+        wordId: plateId,
+        action: 'reset',
+        xpDelta: 0,
+        newStreak: base.streak,
+        milestoneUnlocked: null,
+        impactTier: 'none',
+        impactLabel: null,
+      },
+    };
+  }
+
+  nextFolioRecords[plateId] = targetStatus;
+  const xpDelta =
+    targetStatus === 'mastered'
+      ? prevStatus === 'mastered'
+        ? 2
+        : 8
+      : prevStatus === 'learning'
+        ? 0
+        : 3;
+
+  const impactTier: ImpactTier =
+    targetStatus === 'mastered' && prevStatus === 'learning'
+      ? 'breakthrough'
+      : 'none';
+  const impactLabel = impactTier === 'breakthrough' ? '图解通关' : null;
+
+  return {
+    nextState: {
+      ...base,
+      folioRecords: nextFolioRecords,
+      xp: base.xp + xpDelta,
+    },
+    event: {
+      id: nowMs,
+      wordId: plateId,
+      action: targetStatus,
+      xpDelta,
+      newStreak: base.streak,
+      milestoneUnlocked: null,
+      impactTier,
+      impactLabel,
+    },
+  };
 }
 
 export function getRankForMasteredCount(masteredCount: number): {
@@ -298,13 +371,23 @@ export function recordWordReview(
   };
 }
 
+export interface DrawChallengeHandOptions {
+  excludeIds?: Iterable<string>;
+  lastHandIds?: Iterable<string>;
+}
+
 export function drawChallengeHand(
   words: WordCardSpec[],
   state: LearningProgressState,
   count: number = HAND_DRAW_COUNT,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  options?: DrawChallengeHandOptions
 ): WordCardSpec[] {
   if (words.length === 0 || count <= 0) return [];
+
+  const targetCount = Math.min(count, words.length);
+  const excludeSet = new Set(options?.excludeIds ?? []);
+  const lastHandSet = new Set(options?.lastHandIds ?? []);
 
   const shuffle = <T,>(arr: T[]): T[] => {
     const copy = [...arr];
@@ -315,20 +398,88 @@ export function drawChallengeHand(
     return copy;
   };
 
-  const learningBucket = shuffle(
-    words.filter((w) => getWordStatus(state, w.id) === 'learning')
-  );
-  const unseenBucket = shuffle(
-    words.filter((w) => getWordStatus(state, w.id) === 'unseen')
-  );
-  const masteredBucket = shuffle(
-    words.filter((w) => getWordStatus(state, w.id) === 'mastered')
-  );
+  const picked: WordCardSpec[] = [];
+  const pickedIds = new Set<string>();
+  const addFrom = (pool: WordCardSpec[]) => {
+    for (const card of pool) {
+      if (picked.length >= targetCount) break;
+      if (!pickedIds.has(card.id)) {
+        picked.push(card);
+        pickedIds.add(card.id);
+      }
+    }
+  };
 
-  return [...learningBucket, ...unseenBucket, ...masteredBucket].slice(
-    0,
-    Math.min(count, words.length)
+  // 1. Primary pool: remaining unmastered (unseen + learning) cards not drawn in prior rounds,
+  //    shuffled uniformly so learning words don't monopolize every draw.
+  const freshUnmastered = shuffle(
+    words.filter(
+      (w) => getWordStatus(state, w.id) !== 'mastered' && !excludeSet.has(w.id)
+    )
   );
+  addFrom(freshUnmastered);
+
+  // 2. If fresh unmastered cards ran out, recycle unmastered cards not in the immediate last hand
+  if (picked.length < targetCount) {
+    const recycledUnmastered = shuffle(
+      words.filter(
+        (w) =>
+          getWordStatus(state, w.id) !== 'mastered' &&
+          !pickedIds.has(w.id) &&
+          !lastHandSet.has(w.id)
+      )
+    );
+    addFrom(recycledUnmastered);
+  }
+
+  // 3. Any remaining unmastered cards (when total unmastered <= count)
+  if (picked.length < targetCount) {
+    const fallbackUnmastered = shuffle(
+      words.filter(
+        (w) => getWordStatus(state, w.id) !== 'mastered' && !pickedIds.has(w.id)
+      )
+    );
+    addFrom(fallbackUnmastered);
+  }
+
+  // 4. Only after unmastered words are exhausted, draw from mastered words (preferring undrawn)
+  if (picked.length < targetCount) {
+    const freshMastered = shuffle(
+      words.filter((w) => !pickedIds.has(w.id) && !excludeSet.has(w.id))
+    );
+    addFrom(freshMastered);
+  }
+
+  if (picked.length < targetCount) {
+    const nonImmediateMastered = shuffle(
+      words.filter((w) => !pickedIds.has(w.id) && !lastHandSet.has(w.id))
+    );
+    addFrom(nonImmediateMastered);
+  }
+
+  if (picked.length < targetCount) {
+    addFrom(shuffle(words.filter((w) => !pickedIds.has(w.id))));
+  }
+
+  return picked;
+}
+
+export function findNextUngradedCardIndex(
+  hand: WordCardSpec[],
+  gradedIds: Record<string, boolean>,
+  currentWordId: string
+): number | null {
+  if (hand.length === 0) return null;
+  const currentIdx = hand.findIndex((c) => c.id === currentWordId);
+  const start = currentIdx >= 0 ? currentIdx + 1 : 0;
+
+  for (let offset = 0; offset < hand.length; offset++) {
+    const idx = (start + offset) % hand.length;
+    if (!gradedIds[hand[idx].id]) {
+      return idx;
+    }
+  }
+  return null;
 }
 
 export function recordHandClearBonus(
@@ -454,6 +605,10 @@ export function loadLearningProgress(
       records:
         parsed.records && typeof parsed.records === 'object'
           ? parsed.records
+          : {},
+      folioRecords:
+        parsed.folioRecords && typeof parsed.folioRecords === 'object'
+          ? parsed.folioRecords
           : {},
       xp: typeof parsed.xp === 'number' && Number.isFinite(parsed.xp) ? parsed.xp : 0,
       streak:

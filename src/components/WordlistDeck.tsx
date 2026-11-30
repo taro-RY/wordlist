@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Check, Eye, EyeOff, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, Eye, EyeOff, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
 import { WordCardSpec } from '../data/wordlist';
 import {
   applyWheelDelta,
@@ -24,10 +24,12 @@ import {
 } from '../state/learningProgress';
 import { BookDeckHandle } from './BookFolioDeck';
 import { ImpactFxOverlay, ImpactSignal } from './ImpactFxOverlay';
+import { useMusic } from './MusicContext';
 
 interface WordlistDeckProps {
   cards: WordCardSpec[];
   totalCorpusCount: number;
+  remainingUnmasteredCount?: number;
   activeFilter: DeckFilterMode;
   isChallengeHand: boolean;
   challengeCompleted: boolean;
@@ -56,6 +58,7 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
     {
       cards,
       totalCorpusCount,
+      remainingUnmasteredCount = 0,
       activeFilter,
       isChallengeHand,
       challengeCompleted,
@@ -90,13 +93,43 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
     const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
     const isSinglePageSwipeRef = useRef<boolean>(false);
 
+    const { speakEnglish, speakingText } = useMusic();
+
     const [maskOverrides, setMaskOverrides] = useState<Record<string, boolean>>({});
     const [activeCardIndex, setActiveCardIndex] = useState<number>(clampedInitial);
     const [dealingActive, setDealingActive] = useState<boolean>(true);
+    const [shakeActive, setShakeActive] = useState<boolean>(false);
 
     useEffect(() => {
       setMaskOverrides({});
     }, [progress.recallMask]);
+
+    // Trigger impact shake via class toggle without remounting the 3D card stack
+    useEffect(() => {
+      if (!impactSignal || impactSignal.tier === 'none') {
+        setShakeActive(false);
+        return;
+      }
+      setShakeActive(false);
+      const raf = requestAnimationFrame(() => {
+        setShakeActive(true);
+      });
+      return () => cancelAnimationFrame(raf);
+    }, [impactSignal]);
+
+    useEffect(() => {
+      if (disabled || !isChallengeHand || !challengeCompleted) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          onDrawNewHand();
+        }
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [challengeCompleted, disabled, isChallengeHand, onDrawNewHand]);
 
     const applyKinematicsToDom = useCallback(() => {
       const state = physicsRef.current;
@@ -307,6 +340,9 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
         } else if (e.key === '2') {
           e.preventDefault();
           onMarkWord(currentCard.id, 'mastered', true);
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          speakEnglish(currentCard.word);
         }
       };
       window.addEventListener('keydown', handleStudyKeys);
@@ -318,6 +354,7 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
       disabled,
       onMarkWord,
       progress.recallMask,
+      speakEnglish,
       totalCards,
     ]);
 
@@ -374,8 +411,6 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
       startLoop();
     };
 
-    const shouldShake = Boolean(impactSignal && impactSignal.tier !== 'none');
-
     if (isChallengeHand && challengeCompleted) {
       return (
         <div
@@ -384,7 +419,10 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
           className="relative flex-1 w-full flex items-center justify-center px-4 py-6 overflow-hidden"
         >
           <ImpactFxOverlay signal={impactSignal} />
-          <div className="relative w-[min(88vw,480px)] rounded-xl border-2 border-[#141413] bg-[#FFFFFF] p-7 sm:p-9 text-center shadow-[0_18px_40px_-16px_rgba(20,20,19,0.22)]">
+          <div
+            data-testid="challenge-completed-card"
+            className="relative w-[min(88vw,480px)] rounded-xl border-2 border-[#141413] bg-[#FFFFFF] p-7 sm:p-9 text-center shadow-[0_18px_40px_-16px_rgba(20,20,19,0.22)]"
+          >
             <div className="pointer-events-none absolute inset-[6px] rounded-[8px] border border-[#DEDED8]" />
             <div className="relative">
               <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#B45309]">
@@ -392,15 +430,19 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                 <span>五连抽词试炼通关</span>
               </div>
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#141413] mt-2">
-                5 词手牌已结算
+                {cards.length} 词手牌已结算
               </h2>
               <p className="text-xs sm:text-sm text-[#575751] mt-2 leading-relaxed">
-                +25 XP 试炼奖励已入账
+                +{Math.max(15, cards.length * 5)} XP 试炼奖励已入账 ·{' '}
+                {remainingUnmasteredCount > 0
+                  ? `词库还剩 ${remainingUnmasteredCount} 词待掌握`
+                  : '词库全部单词已掌握'}
               </p>
 
               <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
+                  data-testid="draw-next-hand-btn"
                   onClick={onDrawNewHand}
                   className="min-h-[40px] px-4 py-2 text-xs font-medium rounded-md bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] transition-colors cursor-pointer"
                 >
@@ -483,9 +525,8 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
         {/* Left-pillar anchored collector card stack */}
         <div
           ref={cardStackRef}
-          key={shouldShake ? `shake-${impactSignal?.id}` : 'steady'}
           className={`relative w-[min(86vw,500px)] h-[clamp(352px,58dvh,474px)] book-perspective preserve-3d ${
-            shouldShake ? 'animate-impact-shake' : ''
+            shakeActive ? 'animate-impact-shake' : ''
           }`}
         >
           {/* Invisible stationary left vertical pillar axis */}
@@ -635,15 +676,36 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
 
                   {/* Centerpiece Headword & Framed Card Lore Box */}
                   <div className="relative my-auto py-3 min-h-0 flex flex-col justify-center">
-                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <h2 className="font-display text-3xl sm:text-[42px] leading-[1.08] font-semibold tracking-tight text-[#141413]">
-                        {card.word}
-                      </h2>
-                      {card.phonetic && (
-                        <span className="font-mono-tabular text-xs sm:text-sm text-[#64645E]">
-                          {card.phonetic}
-                        </span>
-                      )}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+                        <h2 className="font-display text-3xl sm:text-[42px] leading-[1.08] font-semibold tracking-tight text-[#141413]">
+                          {card.word}
+                        </h2>
+                        {card.phonetic && (
+                          <span className="font-mono-tabular text-xs sm:text-sm text-[#64645E]">
+                            {card.phonetic}
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        data-testid={
+                          i === activeCardIndex ? 'pronounce-word-btn' : undefined
+                        }
+                        tabIndex={i === activeCardIndex ? 0 : -1}
+                        aria-label={`朗读单词 ${card.word}`}
+                        title="朗读发音 (R)"
+                        onClick={() => speakEnglish(card.word)}
+                        className={`min-h-[32px] px-2.5 py-1 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                          speakingText === card.word
+                            ? 'border-[#1E3A8A] bg-[#1E3A8A] text-[#FFFFFF]'
+                            : 'border-[#DEDED8] bg-[#FAF9F5] text-[#4A4A45] hover:border-[#1E3A8A] hover:text-[#1E3A8A]'
+                        }`}
+                      >
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>朗读</span>
+                      </button>
                     </div>
 
                     {/* Framed Effect/Lore Box (Yu-Gi-Oh inspired clean editorial card text box) */}
@@ -690,22 +752,38 @@ export const WordlistDeck = React.forwardRef<BookDeckHandle, WordlistDeckProps>(
                       </div>
 
                       <div className="mt-2.5 pt-2.5 border-t border-[#E5E4DE]">
-                        <p className="font-display italic text-[15.5px] sm:text-[17.5px] leading-snug text-[#272724]">
-                          “
-                          {exampleSegments.map((seg, idx) =>
-                            seg.matched ? (
-                              <span
-                                key={idx}
-                                className="not-italic font-semibold text-[#1E3A8A] underline decoration-[#1E3A8A]/35 underline-offset-4"
-                              >
-                                {seg.text}
-                              </span>
-                            ) : (
-                              <React.Fragment key={idx}>{seg.text}</React.Fragment>
-                            )
-                          )}
-                          ”
-                        </p>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-display italic text-[15.5px] sm:text-[17.5px] leading-snug text-[#272724]">
+                            “
+                            {exampleSegments.map((seg, idx) =>
+                              seg.matched ? (
+                                <span
+                                  key={idx}
+                                  className="not-italic font-semibold text-[#1E3A8A] underline decoration-[#1E3A8A]/35 underline-offset-4"
+                                >
+                                  {seg.text}
+                                </span>
+                              ) : (
+                                <React.Fragment key={idx}>{seg.text}</React.Fragment>
+                              )
+                            )}
+                            ”
+                          </p>
+                          <button
+                            type="button"
+                            tabIndex={i === activeCardIndex ? 0 : -1}
+                            aria-label={`朗读例句 ${card.word}`}
+                            title="朗读例句"
+                            onClick={() => speakEnglish(card.example)}
+                            className={`p-1.5 rounded-md transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
+                              speakingText === card.example
+                                ? 'text-[#1E3A8A] bg-[#1E3A8A]/10'
+                                : 'text-[#64645E] hover:text-[#1E3A8A] hover:bg-[#ECECE7]/60'
+                            }`}
+                          >
+                            <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
 
                         {card.exampleZh && !isMasked && (
                           <p className="text-xs sm:text-[13px] leading-relaxed text-[#575751] mt-1.5">

@@ -1,11 +1,6 @@
 import React from 'react';
-import { Check, Eye, EyeOff, RotateCcw } from 'lucide-react';
-import { WordCardSpec } from '../data/wordlist';
-import {
-  cleanDefinition,
-  highlightWordSegments,
-  WordMasteryStatus,
-} from '../state/learningProgress';
+import { StudyPlateSpec } from '../data/studyFolios';
+import { StudyDiagram } from './StudyDiagram';
 
 export interface LeafElementHandles {
   wrapper: HTMLDivElement | null;
@@ -17,31 +12,21 @@ export interface LeafElementHandles {
 }
 
 interface BookLeafProps {
-  rectoCard: WordCardSpec;
-  versoCard: WordCardSpec | null;
-  versoStatus: WordMasteryStatus;
-  rectoStatus: WordMasteryStatus;
+  rectoPlate: StudyPlateSpec;
+  versoPlate: StudyPlateSpec | null;
   index: number;
   totalLeaves: number;
-  sessionNumber: string;
-  isVersoMasked: boolean;
-  onToggleVersoMask: (wordId: string) => void;
-  onMarkWord: (wordId: string, status: WordMasteryStatus, advanceNext?: boolean) => void;
+  volumeNumber: string;
   onJumpToStart: () => void;
   registerHandles: (index: number, handles: LeafElementHandles) => void;
 }
 
 export const BookLeaf: React.FC<BookLeafProps> = ({
-  rectoCard,
-  versoCard,
-  versoStatus,
-  rectoStatus,
+  rectoPlate,
+  versoPlate,
   index,
   totalLeaves,
-  sessionNumber,
-  isVersoMasked,
-  onToggleVersoMask,
-  onMarkWord,
+  volumeNumber,
   onJumpToStart,
   registerHandles,
 }) => {
@@ -58,10 +43,6 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
     registerHandles(index, handlesRef.current);
   }, [index, registerHandles]);
 
-  const exampleSegments = highlightWordSegments(rectoCard.example, rectoCard.word);
-  const versoDef = versoCard ? cleanDefinition(versoCard.definition) : '';
-  const isMasked = Boolean(versoCard && isVersoMasked);
-
   return (
     <div
       ref={(el) => {
@@ -76,69 +57,55 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
       }}
       className="absolute left-0 top-0 w-full h-full preserve-3d will-change-transform select-none"
     >
-      {/* RECTO (Bottom half of spread index: Word `index` English headword + context) */}
+      {/* RECTO (Bottom half of spread `index`: Visual Plate — Architectural Photo or Technical Study Diagram) */}
       <div className="absolute inset-0 backface-hidden bg-[#FFFFFF] border border-[#DEDED8] rounded-b-xl rounded-t-none shadow-[0_8px_24px_-12px_rgba(20,20,19,0.18)] overflow-hidden flex flex-col justify-between">
         <div className="h-[3px] w-full bg-gradient-to-b from-[#141413]/10 to-transparent shrink-0" />
 
-        <div className="flex-1 px-5 py-4 sm:px-7 sm:py-5 flex flex-col justify-between min-h-0">
-          <div className="flex items-center justify-between gap-3 text-xs text-[#64645E]">
+        <div className="flex-1 px-4 py-2.5 sm:px-6 sm:py-3 flex flex-col justify-between min-h-0">
+          {/* Header Meta Strip */}
+          <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#64645E] shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-mono-tabular font-medium text-[#1E3A8A] shrink-0">
-                #{rectoCard.index}
+                PLATE {rectoPlate.number}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="truncate">{rectoCard.partOfSpeech}</span>
-              <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline truncate">{rectoCard.domain}</span>
+              <span className="truncate">{rectoPlate.chapter}</span>
             </div>
 
-            {rectoStatus !== 'unseen' ? (
-              <span
-                className={`font-medium whitespace-nowrap shrink-0 ${
-                  rectoStatus === 'mastered' ? 'text-[#1E3A8A]' : 'text-[#9A3412]'
-                }`}
-              >
-                {rectoStatus === 'mastered' ? '已掌握' : '待强化'}
-              </span>
-            ) : (
-              <span className="font-mono-tabular whitespace-nowrap shrink-0">
-                {String(index + 1).padStart(2, '0')} / {String(totalLeaves).padStart(2, '0')}
-              </span>
-            )}
+            <span className="font-mono-tabular whitespace-nowrap shrink-0 truncate max-w-[180px]">
+              {rectoPlate.metaRight}
+            </span>
           </div>
 
-          <div className="my-auto py-2">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 className="font-display text-3xl sm:text-[40px] leading-[1.06] font-semibold tracking-tight text-[#141413]">
-                {rectoCard.word}
+          {/* Center Hero Diagram / Archival Plate Image */}
+          <div className="my-1.5 flex-1 min-h-0 w-full rounded-md overflow-hidden bg-[#F7F6F2]">
+            {rectoPlate.diagramType ? (
+              <StudyDiagram type={rectoPlate.diagramType} />
+            ) : rectoPlate.imageUrl ? (
+              <div className="relative w-full h-full border border-[#E5E4DE]">
+                <img
+                  src={rectoPlate.imageUrl}
+                  alt={rectoPlate.title}
+                  draggable={false}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ) : null}
+          </div>
+
+          {/* Bottom Plate Title & Volume Index */}
+          <div className="pt-1.5 border-t border-[#ECECE7] flex items-baseline justify-between gap-3 shrink-0">
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg leading-tight font-semibold text-[#141413] truncate">
+                {rectoPlate.title}
               </h2>
-              {rectoCard.phonetic && (
-                <span className="font-mono-tabular text-xs sm:text-sm text-[#64645E]">
-                  {rectoCard.phonetic}
-                </span>
-              )}
+              <p className="text-[11px] text-[#64645E] truncate mt-0.5">
+                {rectoPlate.subtitle}
+              </p>
             </div>
-
-            <p className="font-display italic text-[15px] sm:text-[17px] leading-snug text-[#4A4A45] mt-2.5 sm:mt-3 line-clamp-3">
-              “
-              {exampleSegments.map((seg, idx) =>
-                seg.matched ? (
-                  <span
-                    key={idx}
-                    className="not-italic font-semibold text-[#1E3A8A] underline decoration-[#1E3A8A]/35 underline-offset-4"
-                  >
-                    {seg.text}
-                  </span>
-                ) : (
-                  <React.Fragment key={idx}>{seg.text}</React.Fragment>
-                )
-              )}
-              ”
-            </p>
-          </div>
-
-          <div className="pt-2.5 border-t border-[#ECECE7] flex items-center justify-end text-[11px] sm:text-xs text-[#64645E]">
-            <span className="font-mono-tabular">卷 {sessionNumber}</span>
+            <span className="font-mono-tabular text-[11px] text-[#64645E] shrink-0 whitespace-nowrap">
+              卷 {volumeNumber} · {String(index + 1).padStart(2, '0')}/{String(totalLeaves).padStart(2, '0')}
+            </span>
           </div>
         </div>
 
@@ -165,110 +132,74 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
         />
       </div>
 
-      {/* VERSO (Top half of spread `index + 1`: Matches `cards[index + 1]` on bottom Recto!) */}
+      {/* VERSO (Top half of spread `index + 1`: Structured Breakdown & Specs matching `plates[index + 1]`) */}
       <div
         style={{ transform: 'rotateX(180deg)' }}
         className="absolute inset-0 backface-hidden bg-[#FAF9F5] border border-[#DEDED8] rounded-t-xl rounded-b-none shadow-[0_-6px_22px_-12px_rgba(20,20,19,0.14)] overflow-hidden flex flex-col justify-between"
       >
-        {versoCard ? (
-          <div className="flex-1 px-5 py-4 sm:px-7 sm:py-5 flex flex-col justify-between min-h-0">
-            <div className="flex items-center justify-between gap-3 text-xs text-[#64645E] pb-2 border-b border-[#E5E4DE]">
-              <span className="font-mono-tabular text-[#1E3A8A] font-medium shrink-0">
-                #{versoCard.index} · {versoCard.word}
+        {versoPlate ? (
+          <div className="flex-1 px-4 py-3 sm:px-6 sm:py-4 flex flex-col justify-between min-h-0">
+            <div className="flex items-center justify-between gap-3 text-[11px] sm:text-xs text-[#64645E] pb-1.5 border-b border-[#E5E4DE] shrink-0">
+              <span className="font-mono-tabular text-[#1E3A8A] font-medium truncate">
+                PLATE {versoPlate.number} · {versoPlate.title}
               </span>
-              {versoCard.synonym && versoCard.synonym.trim() !== versoDef && (
-                <span className="hidden sm:inline truncate max-w-[160px]">
-                  近义 · {versoCard.synonym}
-                </span>
-              )}
+              <span className="shrink-0">{versoPlate.chapter}</span>
             </div>
 
-            <div className="my-auto py-2 min-h-0">
-              {isMasked ? (
-                <button
-                  type="button"
-                  data-testid={`folio-leaf-${index}-reveal-btn`}
-                  aria-label="显示释义"
-                  title="显示释义"
-                  onClick={() => onToggleVersoMask(versoCard.id)}
-                  className="w-full py-3.5 rounded-md border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] text-[#1E3A8A] transition-colors flex items-center justify-center cursor-pointer"
-                >
-                  <Eye className="w-4 h-4" aria-hidden="true" />
-                </button>
-              ) : (
-                <div className="flex items-start justify-between gap-3 animate-paper-unmask">
-                  <div className="min-w-0">
-                    <p className="text-lg sm:text-xl font-semibold text-[#141413] leading-snug">
-                      {versoDef}
-                    </p>
-                    {versoCard.exampleZh && (
-                      <p className="text-xs sm:text-[13.5px] leading-relaxed text-[#4A4A45] mt-2">
-                        {versoCard.exampleZh}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    data-testid={`folio-leaf-${index}-hide-btn`}
-                    aria-label="隐藏释义"
-                    title="隐藏释义"
-                    onClick={() => onToggleVersoMask(versoCard.id)}
-                    className="p-1 rounded text-[#64645E] hover:text-[#141413] hover:bg-[#ECECE7]/70 transition-colors shrink-0 cursor-pointer"
+            <div className="my-auto py-1.5 min-h-0">
+              <h3 className="text-sm sm:text-[15px] font-semibold text-[#141413] leading-snug truncate">
+                {versoPlate.versoHeading}
+              </h3>
+
+              <p className="text-[11.5px] sm:text-xs leading-relaxed text-[#4A4A45] mt-1 line-clamp-2 sm:line-clamp-3">
+                {versoPlate.versoNotes}
+              </p>
+
+              <div className="grid grid-cols-2 gap-1.5 mt-2">
+                {versoPlate.versoSpecs.map((spec) => (
+                  <div
+                    key={spec.label}
+                    className="px-2 py-1 rounded border border-[#E5E4DE] bg-[#FFFFFF]/85 min-w-0"
                   >
-                    <EyeOff className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
+                    <span className="block text-[9.5px] text-[#64645E] truncate">
+                      {spec.label}
+                    </span>
+                    <span className="block text-[11px] font-mono-tabular font-medium text-[#141413] truncate">
+                      {spec.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <p className="hidden sm:block mt-2 pl-2.5 border-l-2 border-[#1E3A8A]/40 text-[11px] italic text-[#575751] truncate">
+                “{versoPlate.versoQuote}”
+              </p>
             </div>
 
-            <div
-              ref={(el) => {
-                handlesRef.current.versoActions = el;
-                syncRegistration();
-              }}
-              className="pt-2.5 border-t border-[#E5E4DE] flex items-center justify-end gap-3"
-            >
-              <div className="flex items-center gap-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={() => onMarkWord(versoCard.id, 'learning', true)}
-                  className={`min-h-[36px] px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-                    versoStatus === 'learning'
-                      ? 'border-[#9A3412] bg-[#9A3412]/10 text-[#9A3412]'
-                      : 'border-[#DEDED8] bg-[#FFFFFF] text-[#4A4A45] hover:border-[#9A3412] hover:text-[#9A3412]'
-                  }`}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>再记一下</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onMarkWord(versoCard.id, 'mastered', true)}
-                  className={`min-h-[36px] px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-                    versoStatus === 'mastered'
-                      ? 'border-[#1E3A8A] bg-[#1E3A8A] text-[#FFFFFF]'
-                      : 'border-[#141413] bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] hover:border-[#1E3A8A]'
-                  }`}
-                >
-                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>已掌握</span>
-                </button>
-              </div>
+            <div className="pt-2 border-t border-[#E5E4DE] flex items-center justify-between gap-3 shrink-0">
+              <span className="text-[11px] text-[#64645E] truncate">
+                {versoPlate.lead}
+              </span>
+              <span className="font-mono-tabular text-[11px] text-[#64645E] shrink-0 whitespace-nowrap">
+                {versoPlate.metaRight}
+              </span>
             </div>
           </div>
         ) : (
-          /* End of session Verso (above the Back Cover Colophon Summary) */
+          /* End of volume Verso (above Back Cover Colophon Summary) */
           <div className="flex-1 px-5 py-4 sm:px-7 sm:py-5 flex flex-col justify-between min-h-0">
             <div className="flex items-center justify-between text-xs text-[#64645E] pb-2 border-b border-[#E5E4DE]">
-              <span className="font-mono-tabular">卷 {sessionNumber}</span>
+              <span className="font-mono-tabular">卷 {volumeNumber}</span>
               <span className="font-mono-tabular">{totalLeaves} / {totalLeaves}</span>
             </div>
 
             <div className="my-auto">
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413]">
-                本卷已翻完
+                本卷图解已通览
               </h2>
+              <p className="text-xs text-[#575751] mt-1.5">
+                可重温首图细节，或切换至下一学习图谱分卷。
+              </p>
             </div>
 
             <div
@@ -283,10 +214,10 @@ export const BookLeaf: React.FC<BookLeafProps> = ({
                 onClick={onJumpToStart}
                 className="min-h-[36px] px-3.5 py-1.5 text-xs font-medium rounded-md border border-[#DEDED8] bg-[#FFFFFF] text-[#141413] hover:border-[#141413] cursor-pointer"
               >
-                回到本卷第 1 词
+                回到本卷第 1 图
               </button>
               <span className="font-mono-tabular text-[11px] text-[#64645E]">
-                共 {totalLeaves} 词
+                共 {totalLeaves} 幅图版
               </span>
             </div>
           </div>

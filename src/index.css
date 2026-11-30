@@ -130,19 +130,17 @@
 
 @keyframes paper-unmask-x {
   0% {
-    opacity: 0.25;
-    clip-path: inset(0 100% 0 0);
-    transform: translate3d(-6px, 0, 0);
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
   }
   100% {
     opacity: 1;
-    clip-path: inset(0 0% 0 0);
     transform: translate3d(0, 0, 0);
   }
 }
 
 .animate-paper-unmask {
-  animation: paper-unmask-x 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: paper-unmask-x 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes card-folio-rise {

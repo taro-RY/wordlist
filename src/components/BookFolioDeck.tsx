@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Check, Eye, EyeOff, RotateCcw } from 'lucide-react';
+import { StudyFolioVolumeSpec } from '../data/studyFolios';
 import {
   applyWheelDelta,
   beginDrag,
@@ -13,15 +13,7 @@ import {
   stepPhysics,
   updateDrag,
 } from '../physics/bookFlipPhysics';
-import {
-  cleanDefinition,
-  FolioSessionSpec,
-  getWordStatus,
-  LearningProgressState,
-  WordMasteryStatus,
-} from '../state/learningProgress';
 import { BookLeaf, LeafElementHandles } from './BookLeaf';
-import { ImpactFxOverlay, ImpactSignal } from './ImpactFxOverlay';
 
 export interface BookDeckHandle {
   stepBy: (delta: number) => void;
@@ -30,45 +22,38 @@ export interface BookDeckHandle {
 }
 
 interface BookFolioDeckProps {
-  sessions: FolioSessionSpec[];
-  activeSessionIndex: number;
+  volumes: StudyFolioVolumeSpec[];
+  activeVolumeIndex: number;
   initialPage: number;
   feel: FeelPreset;
   disabled?: boolean;
-  progress: LearningProgressState;
-  impactSignal: ImpactSignal | null;
   onPageChange: (page: number) => void;
-  onSelectSession: (sessionIndex: number) => void;
-  onMarkWord: (wordId: string, status: WordMasteryStatus, advanceNext?: boolean) => void;
+  onSelectVolume: (volumeIndex: number) => void;
 }
 
 export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps>(
   (
     {
-      sessions,
-      activeSessionIndex,
+      volumes,
+      activeVolumeIndex,
       initialPage,
       feel,
       disabled = false,
-      progress,
-      impactSignal,
       onPageChange,
-      onSelectSession,
-      onMarkWord,
+      onSelectVolume,
     },
     ref
   ) => {
-    const safeSessionIndex = Math.min(
-      Math.max(0, activeSessionIndex),
-      Math.max(0, sessions.length - 1)
+    const safeVolumeIndex = Math.min(
+      Math.max(0, activeVolumeIndex),
+      Math.max(0, volumes.length - 1)
     );
-    const activeSession = sessions[safeSessionIndex];
-    const cards = activeSession?.cards ?? [];
-    const totalLeaves = cards.length;
+    const activeVolume = volumes[safeVolumeIndex];
+    const plates = activeVolume?.plates ?? [];
+    const totalLeaves = plates.length;
 
     const stageRef = useRef<HTMLDivElement | null>(null);
     const leafStageRef = useRef<HTMLDivElement | null>(null);
-    const insideCoverActionsRef = useRef<HTMLDivElement | null>(null);
     const leafHandlesRef = useRef<Array<LeafElementHandles | null>>([]);
     const lowerEdgeRef = useRef<HTMLDivElement | null>(null);
     const upperEdgeRef = useRef<HTMLDivElement | null>(null);
@@ -82,14 +67,9 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
     const activePointerIdRef = useRef<number | null>(null);
     const isSinglePageSwipeRef = useRef<boolean>(false);
 
-    const [maskOverrides, setMaskOverrides] = useState<Record<string, boolean>>({});
-    const [activePage, setActivePage] = useState<number>(
+    const [, setActivePage] = useState<number>(
       Math.min(initialPage, totalLeaves)
     );
-
-    useEffect(() => {
-      setMaskOverrides({});
-    }, [progress.recallMask]);
 
     const applyKinematicsToDom = useCallback(() => {
       const state = physicsRef.current;
@@ -118,26 +98,21 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
         if (handles.underlayShadow) {
           handles.underlayShadow.style.opacity = k.underlayShadowOpacity.toFixed(3);
         }
+        const isInteractiveVerso = k.angleDeg > 95 && i === topVersoIndex;
         if (handles.versoActions) {
-          handles.versoActions.style.pointerEvents =
-            k.angleDeg > 95 && i === topVersoIndex ? 'auto' : 'none';
+          handles.versoActions.style.pointerEvents = isInteractiveVerso ? 'auto' : 'none';
         }
-      }
-
-      if (insideCoverActionsRef.current) {
-        insideCoverActionsRef.current.style.pointerEvents =
-          Math.round(p) === 0 ? 'auto' : 'none';
       }
 
       const remainingLower = Math.max(0, totalLeaves - p);
       const accumulatedUpper = Math.max(0, p);
       if (lowerEdgeRef.current) {
-        const px = Math.min(10, remainingLower * 0.9);
+        const px = Math.min(10, remainingLower * 1.1);
         lowerEdgeRef.current.style.height = `${px.toFixed(1)}px`;
         lowerEdgeRef.current.style.opacity = remainingLower > 0.05 ? '1' : '0';
       }
       if (upperEdgeRef.current) {
-        const px = Math.min(10, accumulatedUpper * 0.9);
+        const px = Math.min(10, accumulatedUpper * 1.1);
         upperEdgeRef.current.style.height = `${px.toFixed(1)}px`;
         upperEdgeRef.current.style.opacity = accumulatedUpper > 0.05 ? '1' : '0';
       }
@@ -200,7 +175,7 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
       lastReportedPageRef.current = bounded;
       setActivePage(bounded);
       applyKinematicsToDom();
-    }, [activeSession?.id, totalLeaves, applyKinematicsToDom]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [activeVolume?.id, totalLeaves, applyKinematicsToDom]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useImperativeHandle(
       ref,
@@ -276,32 +251,7 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
       return () => window.removeEventListener('wheel', handleWheel);
     }, [disabled, startLoop]);
 
-    // Space reveals mask, 1 marks learning, 2 marks mastered on the current spread word (`cards[activePage]`)
-    useEffect(() => {
-      if (disabled || totalLeaves === 0) return;
-      const handleFolioKeys = (e: KeyboardEvent) => {
-        const tag = (e.target as HTMLElement | null)?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        const currentCard = cards[activePage];
-        if (!currentCard) return;
-
-        if (e.code === 'Space') {
-          e.preventDefault();
-          setMaskOverrides((prev) => ({
-            ...prev,
-            [currentCard.id]: !(prev[currentCard.id] ?? progress.recallMask),
-          }));
-        } else if (e.key === '1') {
-          e.preventDefault();
-          onMarkWord(currentCard.id, 'learning', true);
-        } else if (e.key === '2') {
-          e.preventDefault();
-          onMarkWord(currentCard.id, 'mastered', true);
-        }
-      };
-      window.addEventListener('keydown', handleFolioKeys);
-      return () => window.removeEventListener('keydown', handleFolioKeys);
-    }, [activePage, cards, disabled, onMarkWord, progress.recallMask, totalLeaves]);
+    // Touch & pointer drag handlers below
 
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement | null;
@@ -346,24 +296,8 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
       startLoop();
     };
 
-    const firstCard = cards[0];
-    const firstCardStatus = firstCard
-      ? getWordStatus(progress, firstCard.id)
-      : 'unseen';
-    const firstDef = firstCard ? cleanDefinition(firstCard.definition) : '';
-    const isFirstMasked = Boolean(
-      firstCard && (maskOverrides[firstCard.id] ?? progress.recallMask)
-    );
-
-    const sessionMastered = cards.filter(
-      (c) => getWordStatus(progress, c.id) === 'mastered'
-    ).length;
-    const sessionLearning = cards.filter(
-      (c) => getWordStatus(progress, c.id) === 'learning'
-    ).length;
-
-    const hasNextSession = safeSessionIndex < sessions.length - 1;
-    const shouldShake = Boolean(impactSignal && impactSignal.tier !== 'none');
+    const firstPlate = plates[0];
+    const hasNextVolume = safeVolumeIndex < volumes.length - 1;
 
     return (
       <div
@@ -378,127 +312,76 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
         onPointerCancel={finishDrag}
         className="relative flex-1 w-full flex items-center justify-center overflow-hidden touch-none select-none cursor-grab active:cursor-grabbing px-4 py-3"
       >
-        <ImpactFxOverlay signal={impactSignal} />
-
-        {/* Open Top-Hinged Matched Bilingual Spread */}
+        {/* Open Top-Hinged Matched Study Monograph Spread */}
         <div
-          key={shouldShake ? `shake-${impactSignal?.id}` : 'steady'}
-          className={`relative w-[min(92vw,580px)] ${
-            shouldShake ? 'animate-impact-shake' : ''
-          }`}
+          className="relative w-[min(92vw,600px)]"
           style={{
-            height: 'calc(clamp(232px, 34dvh, 306px) * 2)',
+            height: 'calc(clamp(236px, 34.5dvh, 314px) * 2)',
           }}
         >
-          {/* UPPER HALF: Static Inside Front Cover (Matches cards[0] on Bottom Leaf 0!) */}
+          {/* UPPER HALF: Static Inside Front Cover (Matches plates[0] on Bottom Leaf 0!) */}
           <div className="absolute left-0 top-0 w-full h-1/2">
             <div
               ref={upperEdgeRef}
               style={{ height: '0px', opacity: 0 }}
               className="pointer-events-none absolute -top-[9px] left-1.5 right-1.5 rounded-t-xl bg-[repeating-linear-gradient(to_bottom,#FAF9F5_0px,#FAF9F5_1.5px,#D8D7D0_1.5px,#D8D7D0_3px)] border-x border-t border-[#CFCFC7]"
             />
-            {firstCard ? (
-              <div className="w-full h-full bg-[#FAF9F5] border border-[#DEDED8] rounded-t-xl rounded-b-none px-5 py-4 sm:px-7 sm:py-5 flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-3 text-xs text-[#64645E] pb-2 border-b border-[#E5E4DE]">
-                  <span className="font-mono-tabular text-[#1E3A8A] font-medium shrink-0">
-                    #{firstCard.index} · {firstCard.word}
+            {firstPlate ? (
+              <div className="w-full h-full bg-[#FAF9F5] border border-[#DEDED8] rounded-t-xl rounded-b-none px-4 py-3 sm:px-6 sm:py-4 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-3 text-[11px] sm:text-xs text-[#64645E] pb-1.5 border-b border-[#E5E4DE] shrink-0">
+                  <span className="font-mono-tabular text-[#1E3A8A] font-medium truncate">
+                    PLATE {firstPlate.number} · {firstPlate.title}
                   </span>
-                  {firstCard.synonym && firstCard.synonym.trim() !== firstDef && (
-                    <span className="hidden sm:inline truncate max-w-[160px]">
-                      近义 · {firstCard.synonym}
-                    </span>
-                  )}
+                  <span className="shrink-0">{firstPlate.chapter}</span>
                 </div>
 
-                <div className="my-auto py-2 min-h-0">
-                  {isFirstMasked ? (
-                    <button
-                      type="button"
-                      data-testid="folio-cover-reveal-btn"
-                      aria-label="显示释义"
-                      title="显示释义"
-                      onClick={() =>
-                        setMaskOverrides((prev) => ({
-                          ...prev,
-                          [firstCard.id]: false,
-                        }))
-                      }
-                      className="w-full py-3.5 rounded-md border border-dashed border-[#CFCFC7] bg-[#FFFFFF] hover:border-[#1E3A8A] text-[#1E3A8A] transition-colors flex items-center justify-center cursor-pointer"
-                    >
-                      <Eye className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  ) : (
-                    <div className="flex items-start justify-between gap-3 animate-paper-unmask">
-                      <div className="min-w-0">
-                        <p className="text-lg sm:text-xl font-semibold text-[#141413] leading-snug">
-                          {firstDef}
-                        </p>
-                        {firstCard.exampleZh && (
-                          <p className="text-xs sm:text-[13.5px] leading-relaxed text-[#4A4A45] mt-2">
-                            {firstCard.exampleZh}
-                          </p>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        data-testid="folio-cover-hide-btn"
-                        aria-label="隐藏释义"
-                        title="隐藏释义"
-                        onClick={() =>
-                          setMaskOverrides((prev) => ({
-                            ...prev,
-                            [firstCard.id]: true,
-                          }))
-                        }
-                        className="p-1 rounded text-[#64645E] hover:text-[#141413] hover:bg-[#ECECE7]/70 transition-colors shrink-0 cursor-pointer"
+                <div className="my-auto py-1.5 min-h-0">
+                  <h3 className="text-sm sm:text-[15px] font-semibold text-[#141413] leading-snug truncate">
+                    {firstPlate.versoHeading}
+                  </h3>
+
+                  <p className="text-[11.5px] sm:text-xs leading-relaxed text-[#4A4A45] mt-1 line-clamp-2 sm:line-clamp-3">
+                    {firstPlate.versoNotes}
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-1.5 mt-2">
+                    {firstPlate.versoSpecs.map((spec) => (
+                      <div
+                        key={spec.label}
+                        className="px-2 py-1 rounded border border-[#E5E4DE] bg-[#FFFFFF]/85 min-w-0"
                       >
-                        <EyeOff className="w-4 h-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
+                        <span className="block text-[9.5px] text-[#64645E] truncate">
+                          {spec.label}
+                        </span>
+                        <span className="block text-[11px] font-mono-tabular font-medium text-[#141413] truncate">
+                          {spec.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="hidden sm:block mt-2 pl-2.5 border-l-2 border-[#1E3A8A]/40 text-[11px] italic text-[#575751] truncate">
+                    “{firstPlate.versoQuote}”
+                  </p>
                 </div>
 
-                <div
-                  ref={insideCoverActionsRef}
-                  className="pt-2.5 border-t border-[#E5E4DE] flex items-center justify-end gap-3"
-                >
-                  <div className="flex items-center gap-2 ml-auto">
-                    <button
-                      type="button"
-                      onClick={() => onMarkWord(firstCard.id, 'learning', true)}
-                      className={`min-h-[36px] px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-                        firstCardStatus === 'learning'
-                          ? 'border-[#9A3412] bg-[#9A3412]/10 text-[#9A3412]'
-                          : 'border-[#DEDED8] bg-[#FFFFFF] text-[#4A4A45] hover:border-[#9A3412] hover:text-[#9A3412]'
-                      }`}
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>再记一下</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onMarkWord(firstCard.id, 'mastered', true)}
-                      className={`min-h-[36px] px-3.5 py-1.5 flex items-center gap-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A] ${
-                        firstCardStatus === 'mastered'
-                          ? 'border-[#1E3A8A] bg-[#1E3A8A] text-[#FFFFFF]'
-                          : 'border-[#141413] bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] hover:border-[#1E3A8A]'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>已掌握</span>
-                    </button>
-                  </div>
+                <div className="pt-2 border-t border-[#E5E4DE] flex items-center justify-between gap-3 shrink-0">
+                  <span className="text-[11px] text-[#64645E] truncate">
+                    {firstPlate.lead}
+                  </span>
+                  <span className="font-mono-tabular text-[11px] text-[#64645E] shrink-0 whitespace-nowrap">
+                    {firstPlate.metaRight}
+                  </span>
                 </div>
               </div>
             ) : null}
           </div>
 
-          {/* LOWER HALF: Static Back Cover (Session Complete Colophon Summary) */}
+          {/* LOWER HALF: Static Back Cover (Volume Complete Colophon Summary) */}
           <div className="absolute left-0 top-1/2 w-full h-1/2">
             <div className="w-full h-full bg-[#EAE9E4] border border-[#DEDED8] rounded-b-xl rounded-t-none p-5 sm:p-6 flex flex-col justify-between">
               <div className="flex items-center justify-between text-xs text-[#64645E] pt-1">
-                <span className="font-mono-tabular">本卷小结</span>
+                <span className="font-mono-tabular">卷 {activeVolume?.number} · Colophon</span>
                 <span className="font-mono-tabular">
                   {totalLeaves} / {totalLeaves}
                 </span>
@@ -506,10 +389,10 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
 
               <div>
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#141413]">
-                  「{activeSession?.title}」已完成
+                  「{activeVolume?.title}」
                 </h2>
                 <p className="text-xs sm:text-[13px] leading-relaxed text-[#575751] mt-1.5 max-w-md">
-                  已掌握 {sessionMastered} · 待强化 {sessionLearning} · {progress.xp} XP（最佳连胜 ×{progress.bestStreak}）
+                  {activeVolume?.subtitle} · 共 {totalLeaves} 幅图版
                 </p>
               </div>
 
@@ -522,16 +405,16 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
                   }}
                   className="min-h-[38px] px-3.5 py-2 text-xs font-medium border border-[#CFCFC7] bg-[#FFFFFF] text-[#141413] hover:border-[#141413] rounded-md transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
                 >
-                  重温本卷第 1 词
+                  重温第 1 幅图解
                 </button>
 
-                {hasNextSession && (
+                {hasNextVolume && (
                   <button
                     type="button"
-                    onClick={() => onSelectSession(safeSessionIndex + 1)}
+                    onClick={() => onSelectVolume(safeVolumeIndex + 1)}
                     className="min-h-[38px] px-4 py-2 text-xs font-medium bg-[#141413] text-[#FFFFFF] hover:bg-[#1E3A8A] rounded-md transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
                   >
-                    进入下一卷 →
+                    进入下一分卷 →
                   </button>
                 )}
               </div>
@@ -549,30 +432,16 @@ export const BookFolioDeck = React.forwardRef<BookDeckHandle, BookFolioDeckProps
             ref={leafStageRef}
             className="absolute left-0 top-1/2 w-full h-1/2 book-perspective preserve-3d pointer-events-none"
           >
-            {cards.map((card, index) => {
-              const nextCard = cards[index + 1] ?? null;
+            {plates.map((plate, index) => {
+              const nextPlate = plates[index + 1] ?? null;
               return (
                 <BookLeaf
-                  key={`${activeSession.id}-${card.id}`}
-                  rectoCard={card}
-                  versoCard={nextCard}
-                  rectoStatus={getWordStatus(progress, card.id)}
-                  versoStatus={
-                    nextCard ? getWordStatus(progress, nextCard.id) : 'unseen'
-                  }
+                  key={`${activeVolume.id}-${plate.id}`}
+                  rectoPlate={plate}
+                  versoPlate={nextPlate}
                   index={index}
                   totalLeaves={totalLeaves}
-                  sessionNumber={activeSession.number}
-                  isVersoMasked={Boolean(
-                    nextCard && (maskOverrides[nextCard.id] ?? progress.recallMask)
-                  )}
-                  onToggleVersoMask={(wordId) =>
-                    setMaskOverrides((prev) => ({
-                      ...prev,
-                      [wordId]: !(prev[wordId] ?? progress.recallMask),
-                    }))
-                  }
-                  onMarkWord={onMarkWord}
+                  volumeNumber={activeVolume.number}
                   onJumpToStart={() => {
                     physicsRef.current = jumpToPage(physicsRef.current, 0);
                     startLoop();

@@ -158,25 +158,32 @@ export const CHAPTERS: Chapter[] = [
     order: 3,
   },
   {
+    id: '408-huffman',
+    subjectId: 'cs-408',
+    title: '哈夫曼树与哈夫曼编码',
+    description: '贪心构造最优二叉树、带权路径长度 WPL 计算与前缀编码生成。',
+    order: 4,
+  },
+  {
     id: '408-coa',
     subjectId: 'cs-408',
     title: '计算机组成原理',
     description: 'IEEE 754 浮点数表示、Cache 地址映射与指令流水线冒险。',
-    order: 5,
+    order: 6,
   },
   {
     id: '408-os',
     subjectId: 'cs-408',
     title: '操作系统',
     description: '进程同步与死锁条件、虚拟内存页面置换与磁盘调度。',
-    order: 6,
+    order: 7,
   },
   {
     id: '408-net',
     subjectId: 'cs-408',
     title: '计算机网络',
     description: 'TCP 三次握手与拥塞控制、子网划分及应用层协议。',
-    order: 7,
+    order: 8,
   },
 
   // 思想政治理论 (101)
@@ -373,7 +380,7 @@ export const CHAPTERS: Chapter[] = [
     subjectId: 'cs-408',
     title: '图与查找排序',
     description: '图的存储与遍历、最小生成树与最短路径、查找算法与排序算法复杂度对比。',
-    order: 4,
+    order: 5,
   },
 
   // 思想政治理论（续）
@@ -435,6 +442,13 @@ export const KNOWLEDGE_SETS: KnowledgeSet[] = [
     chapterId: '408-tree',
     title: '二叉树遍历精讲',
     description: '递归框架、非递归栈模拟与层序遍历。',
+  },
+  {
+    id: 'set-408-huffman',
+    subjectId: 'cs-408',
+    chapterId: '408-huffman',
+    title: '哈夫曼树与最优前缀编码',
+    description: '贪心合并建树、WPL 计算与变长前缀编码生成。',
   },
   {
     id: 'set-408-coa',
@@ -901,6 +915,126 @@ void ListHeadInsert(LinkList L, int x) {
       ],
       summary:
         '发送方的实际发送窗口上限取 Min(rwnd, cwnd)；收到 3 个重复 ACK 触发快重传与快恢复（cwnd 减半后线性增长），超时则 ssthresh 减半且 cwnd 置 1。',
+    },
+  },
+  {
+    id: 'card-408-huffman-concept',
+    subjectId: 'cs-408',
+    chapterId: '408-huffman',
+    setId: 'set-408-huffman',
+    type: 'concept',
+    title: '哈夫曼树：最优二叉树的贪心构造原理',
+    prompt: '给定一组带权叶结点，如何构造带权路径长度（WPL）最小的二叉树？哈夫曼树为什么能保证解码无歧义？',
+    tags: ['哈夫曼树', '最优二叉树', '贪心算法'],
+    updatedAt: '2026-12-01',
+    concept: {
+      definition:
+        '哈夫曼树（Huffman Tree）又称最优二叉树：给定 n 个带权叶结点，在所有可能的二叉树中，使带权路径长度 WPL = Σwᵢlᵢ 最小的那棵二叉树。哈夫曼编码是基于它的可变长度前缀编码。',
+      mechanism:
+        '贪心构造：把 n 个权值看作 n 棵单结点树组成森林，每次选取根权值最小的两棵树合并为一棵新树，新根权值为两子树根权之和；重复 n-1 次后森林只剩一棵树。权值越大的叶结点越靠近根，因而分到更短的编码。',
+      example:
+        '权值 {1, 2, 3, 4}：先合并 1+2=3，再合并 3+3=6，最后合并 4+6=10；对应 WPL = 4×1 + 3×2 + 1×3 + 2×3 = 19。',
+      pitfall:
+        '哈夫曼树不唯一（左右子树可交换、相同权值的合并次序可不同），具体编码也不唯一，但最小 WPL 与最优编码总长度相同；注意 WPL 只累计叶结点的带权路径长度，不把内部结点权值重复计入。',
+    },
+  },
+  {
+    id: 'card-408-huffman-wpl',
+    subjectId: 'cs-408',
+    chapterId: '408-huffman',
+    setId: 'set-408-huffman',
+    type: 'formula',
+    title: '哈夫曼树 WPL、结点数与平均码长计算',
+    prompt: 'n 个叶结点的哈夫曼树共有多少个结点？如何用合并过程快速求出 WPL 与平均码长？',
+    tags: ['哈夫曼树', 'WPL', '408计算题'],
+    updatedAt: '2026-12-01',
+    formula: {
+      formulaLatex:
+        '\\text{WPL} = \\sum_{i=1}^{n} w_i \\, l_i \\qquad n_0 = n_2 + 1 \\qquad \\text{平均码长} = \\frac{\\text{WPL}}{\\sum_{i=1}^{n} w_i}',
+      conditions:
+        'n 个叶结点权值为 wᵢ，lᵢ 为第 i 个叶结点到根的路径边数；哈夫曼树是严格二叉树，不存在度为 1 的结点，因此叶结点数 n₀ = n₂ + 1，总结点数为 2n - 1。',
+      variables: [
+        { symbol: 'wᵢ', meaning: '第 i 个字符（叶结点）的出现频率或权值' },
+        { symbol: 'lᵢ', meaning: '该叶结点在哈夫曼树中的深度，即对应编码长度' },
+        { symbol: 'Σwᵢ', meaning: '全部叶结点权值之和，即编码前总频次' },
+      ],
+      derivation:
+        '每次合并新增的 WPL 贡献恰好等于两棵子树根权之和，n-1 次合并产生的新结点权值之和即为 WPL。例如 {1,2,3,4} 的新结点为 3、6、10，WPL = 3 + 6 + 10 = 19，与按叶结点逐项计算一致。',
+    },
+  },
+  {
+    id: 'card-408-huffman-build',
+    subjectId: 'cs-408',
+    chapterId: '408-huffman',
+    setId: 'set-408-huffman',
+    type: 'code',
+    title: '哈夫曼树构造与编码生成模板（C++）',
+    prompt: '如何用数组存储哈夫曼树，并每次选出两个权值最小且无双亲的结点完成合并？',
+    tags: ['哈夫曼树', '优先队列', 'C++模板'],
+    updatedAt: '2026-12-01',
+    code: {
+      language: 'cpp',
+      code: `struct HuffmanNode {
+  int weight;
+  int parent, lchild, rchild;
+};
+
+// 在 ht[1..m] 中选出 parent == 0 且权值最小的两个结点
+void Select(HuffmanNode ht[], int m, int &s1, int &s2) {
+  s1 = s2 = 0;
+  for (int i = 1; i <= m; ++i) {
+    if (ht[i].parent != 0) continue;
+    if (s1 == 0 || ht[i].weight < ht[s1].weight) {
+      s2 = s1;
+      s1 = i;
+    } else if (s2 == 0 || ht[i].weight < ht[s2].weight) {
+      s2 = i;
+    }
+  }
+}
+
+void CreateHuffmanTree(HuffmanNode ht[], int n) {
+  int m = 2 * n - 1;                 // n 个叶结点 → 2n-1 个结点
+  for (int i = 1; i <= m; ++i) {
+    ht[i].parent = ht[i].lchild = ht[i].rchild = 0;
+  }
+  for (int i = n + 1; i <= m; ++i) { // 共合并 n-1 次
+    int s1, s2;
+    Select(ht, i - 1, s1, s2);
+    ht[s1].parent = ht[s2].parent = i;
+    ht[i].lchild = s1;
+    ht[i].rchild = s2;
+    ht[i].weight = ht[s1].weight + ht[s2].weight;
+  }
+}`,
+      complexity: '建树 O(n log n)（堆实现）· 每次线性选最小值时 O(n²) · 空间 O(n)',
+      keyPoints: [
+        'n 个叶结点只需 n-1 次合并；数组 1-based，0 号单元不用，新结点从 n+1 开始存放。',
+        '从左孩子记 0、右孩子记 1，由叶结点沿 parent 回溯到根即可得到该字符的哈夫曼编码。',
+        '生成的是前缀编码：任一编码都不是其他编码的前缀，因此解码时无需分隔符也不会产生歧义。',
+      ],
+    },
+  },
+  {
+    id: 'card-408-huffman-cmp',
+    subjectId: 'cs-408',
+    chapterId: '408-huffman',
+    setId: 'set-408-huffman',
+    type: 'comparison',
+    title: '哈夫曼编码 vs. 固定长度编码',
+    prompt: '从码长依据、压缩效果、解码方式与适用场景对比哈夫曼编码与固定长度编码。',
+    tags: ['哈夫曼编码', '前缀编码', '数据压缩'],
+    updatedAt: '2026-12-01',
+    comparison: {
+      items: ['哈夫曼编码（变长）', '固定长度编码'],
+      rows: [
+        { dimension: '码长依据', values: ['按字符频率分配：高频短码、低频长码', '每个字符统一 ⌈log₂n⌉ 位'] },
+        { dimension: '压缩效果', values: ['WPL 最小，为最优前缀编码', '无压缩增益，频率不均时冗余明显'] },
+        { dimension: '解码方式', values: ['前缀性质保证唯一解码，无需分隔符', '按固定位宽直接切分，实现简单'] },
+        { dimension: '适用场景', values: ['频率差异明显的文本 / 文件压缩', '字符集小且频率接近、硬件实现简单'] },
+      ],
+      summary:
+        '当各字符出现频率完全相等时，哈夫曼编码的码长会趋于等长；左右子树 0/1 约定不同只改变具体编码串，不改变最优 WPL。',
     },
   },
 

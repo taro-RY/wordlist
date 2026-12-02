@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpenCheck,
+  ClipboardCheck,
+  FileText,
   Play,
   Plus,
 } from 'lucide-react';
@@ -11,9 +13,11 @@ import {
   KNOWLEDGE_SETS,
   SUBJECTS,
 } from '../../data/knowledgeMockData';
+import { WORDLIST_CARDS } from '../../data/wordlist';
 import {
   CARD_TYPE_LABELS,
   computeSubjectSummaryStats,
+  getSystemForSubject,
 } from '../../state/knowledgeStore';
 import {
   KnowledgeCard,
@@ -28,6 +32,7 @@ interface SubjectDetailProps {
   subjectId: string;
   allCards: KnowledgeCard[];
   userState: KnowledgeUserState;
+  unresolvedWrongCount?: number;
   onNavigate: (route: KnowledgeRoute) => void;
   onOpenNewCard: (defaultSubjectId: string) => void;
 }
@@ -36,6 +41,7 @@ export const SubjectDetail: React.FC<SubjectDetailProps> = ({
   subjectId,
   allCards,
   userState,
+  unresolvedWrongCount = 0,
   onNavigate,
   onOpenNewCard,
 }) => {
@@ -56,17 +62,21 @@ export const SubjectDetail: React.FC<SubjectDetailProps> = ({
       .slice(0, 3);
   }, [subjectCards, userState.recentIds]);
 
+  const parentSystem = getSystemForSubject(subject.id);
+
   return (
     <div className="space-y-9">
       {/* Breadcrumb */}
       <div className="flex items-center justify-between gap-4">
         <button
           type="button"
-          onClick={() => onNavigate({ view: 'dashboard' })}
+          onClick={() =>
+            onNavigate({ view: 'system', systemId: parentSystem.id })
+          }
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5c5852] dark:text-[#b5afa4] hover:text-[#2b2926] dark:hover:text-[#f5f2e8] transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>返回知识库概览</span>
+          <span>返回 {parentSystem.title}</span>
         </button>
       </div>
 
@@ -131,6 +141,22 @@ export const SubjectDetail: React.FC<SubjectDetailProps> = ({
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>新增卡片</span>
             </button>
+
+            {['math-1', 'cs-408', 'politics'].includes(subject.id) && (
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate({
+                    view: 'practice-quiz',
+                    subjectId: subject.id,
+                  })
+                }
+                className="min-h-[40px] px-4 py-2 inline-flex items-center gap-1.5 text-xs font-semibold rounded-full border-2 border-[#b45309] dark:border-[#fbbf24] bg-[#fffef2] dark:bg-[#1d1b18] text-[#b45309] dark:text-[#fbbf24] hover:bg-[#f59e0b]/10 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>真题刷题{unresolvedWrongCount > 0 ? ` · 错题 ${unresolvedWrongCount}` : ''}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -144,28 +170,42 @@ export const SubjectDetail: React.FC<SubjectDetailProps> = ({
         </div>
       </section>
 
-      {/* Special Preserved Launcher for English 211-word 3D & Folio */}
+      {/* Special Preserved Launcher for English 211-word 3D & Reading Passage Lab */}
       {subject.supportsEnglishFolio && (
-        <section className="rounded-[20px] border-2 border-[#b45309] dark:border-[#fbbf24] bg-[#ffffff] dark:bg-[#24211d] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="rounded-[20px] border-2 border-[#b45309] dark:border-[#fbbf24] bg-[#ffffff] dark:bg-[#24211d] p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-[#f59e0b]/15 text-[#b45309] dark:text-[#fbbf24] flex items-center justify-center shrink-0">
               <BookOpenCheck className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div className="flex items-center">
+            <div>
               <h2 className="font-display text-lg font-semibold text-[#2b2926] dark:text-[#f5f2e8]">
-                英语一 211 词 3D 翻页 & Study Folio
+                英语一 {WORDLIST_CARDS.length} 词 3D 翻页 & 真题精读
               </h2>
+              <p className="text-xs text-[#5c5852] dark:text-[#b5afa4] mt-0.5">
+                3D 核心词库专练与真题段落点词查义无缝联动，支持加入我的词本。
+              </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate({ view: 'english-folio' })}
-            className="min-h-[40px] px-4 py-2 inline-flex items-center gap-2 text-xs font-semibold rounded-full bg-[#b45309] dark:bg-[#f59e0b] text-[#ffffff] dark:text-[#2b2926] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <span>进入 3D 词库专练</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate({ view: 'english-reading' })}
+              className="min-h-[40px] px-4 py-2 inline-flex items-center gap-2 text-xs font-semibold rounded-full border-2 border-[#b45309] dark:border-[#fbbf24] bg-[#fffef2] dark:bg-[#1d1b18] text-[#b45309] dark:text-[#fbbf24] hover:bg-[#f59e0b]/10 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>英语真题精读</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate({ view: 'english-folio' })}
+              className="min-h-[40px] px-4 py-2 inline-flex items-center gap-2 text-xs font-semibold rounded-full bg-[#b45309] dark:bg-[#f59e0b] text-[#ffffff] dark:text-[#2b2926] hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
+            >
+              <span>进入 3D 词库专练</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </section>
       )}
 

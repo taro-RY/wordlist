@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Settings } from 'lucide-react';
 
 export type AppViewMode = 'folio' | 'wordlist';
 
@@ -12,6 +12,7 @@ interface TopBarProps {
   onOpenReviewQueue: () => void;
   onOpenContents: () => void;
   onBackToKnowledge?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -23,6 +24,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenReviewQueue,
   onOpenContents,
   onBackToKnowledge,
+  onOpenSettings,
 }) => {
   return (
     <header className="h-14 sm:h-16 w-full border-b border-[#DEDED8] bg-[#F4F4F1]/95 px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-8 shrink-0 z-30">
@@ -87,8 +89,19 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
       </nav>
 
-      {/* Zone 3: 1 primary action */}
-      <div className="flex items-center shrink-0">
+      {/* Zone 3: 1 primary action + optional settings */}
+      <div className="flex items-center gap-2 shrink-0">
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="打开偏好设置与背景音乐"
+            title="偏好设置与背景音乐"
+            className="w-9 h-9 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-md border border-[#DEDED8] bg-[#FFFFFF] text-[#575751] hover:text-[#141413] hover:border-[#141413] transition-colors shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1E3A8A]"
+          >
+            <Settings className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenContents}

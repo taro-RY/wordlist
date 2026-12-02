@@ -2,6 +2,7 @@ import {
   CHAPTERS,
   INITIAL_KNOWLEDGE_CARDS,
   KNOWLEDGE_SETS,
+  KNOWLEDGE_SYSTEMS,
   SUBJECTS,
 } from '../data/knowledgeMockData';
 import {
@@ -10,7 +11,10 @@ import {
   CollectionScope,
   CollectionSortBy,
   KnowledgeCard,
+  KnowledgeSystemId,
+  KnowledgeSystemSpec,
   KnowledgeUserState,
+  Subject,
   ThemeMode,
 } from '../types/knowledge';
 
@@ -190,6 +194,12 @@ export function getCardsForScope(
         .map((id) => cardMap.get(id))
         .filter((c): c is KnowledgeCard => Boolean(c));
     }
+    case 'system': {
+      const subjectIds = new Set(
+        SUBJECTS.filter((s) => s.systemId === scope.systemId).map((s) => s.id)
+      );
+      return allCards.filter((card) => subjectIds.has(card.subjectId));
+    }
     case 'subject':
       return allCards.filter((card) => card.subjectId === scope.subjectId);
     case 'chapter':
@@ -317,6 +327,59 @@ export function computeSubjectSummaryStats(
   return {
     cardCount: subjectCards.length,
     chapterCount,
+    masteredCount,
+    reviewCount,
+    favoriteCount,
+  };
+}
+
+export interface SystemSummaryStats {
+  subjectCount: number;
+  cardCount: number;
+  masteredCount: number;
+  reviewCount: number;
+  favoriteCount: number;
+}
+
+export function getSubjectsForSystem(systemId: KnowledgeSystemId): Subject[] {
+  return SUBJECTS.filter((s) => s.systemId === systemId);
+}
+
+export function getSystemById(
+  systemId: KnowledgeSystemId
+): KnowledgeSystemSpec {
+  return (
+    KNOWLEDGE_SYSTEMS.find((sys) => sys.id === systemId) ?? KNOWLEDGE_SYSTEMS[0]
+  );
+}
+
+export function getSystemForSubject(subjectId: string): KnowledgeSystemSpec {
+  const subject = SUBJECTS.find((s) => s.id === subjectId);
+  return getSystemById(subject?.systemId ?? '11408');
+}
+
+export function computeSystemSummaryStats(
+  systemId: KnowledgeSystemId,
+  allCards: KnowledgeCard[],
+  state: KnowledgeUserState
+): SystemSummaryStats {
+  const subjects = getSubjectsForSystem(systemId);
+  const subjectIds = new Set(subjects.map((s) => s.id));
+  const systemCards = allCards.filter((c) => subjectIds.has(c.subjectId));
+  let masteredCount = 0;
+  let reviewCount = 0;
+  let favoriteCount = 0;
+
+  for (const card of systemCards) {
+    const status = getCardStatus(state, card.id);
+    if (status === 'mastered') masteredCount += 1;
+    if (status === 'review') reviewCount += 1;
+    if (state.favorites[card.id]) favoriteCount += 1;
+  }
+
+  return {
+    subjectCount: subjects.length,
+    cardCount: systemCards.length,
     masteredCount,
     reviewCount,
     favoriteCount,

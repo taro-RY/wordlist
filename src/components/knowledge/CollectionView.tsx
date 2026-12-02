@@ -20,6 +20,7 @@ import {
   getCardMetaNames,
   getCardsForScope,
   getCardStatus,
+  getSystemById,
   isCardFavorited,
 } from '../../state/knowledgeStore';
 import {
@@ -95,6 +96,13 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
         return { title: '我的收藏', subtitle: '' };
       case 'recent':
         return { title: '最近浏览', subtitle: '' };
+      case 'system': {
+        const sys = getSystemById(scope.systemId);
+        return {
+          title: `${sys.title} · 全部卡片`,
+          subtitle: sys.subtitle,
+        };
+      }
       case 'subject': {
         const sub = SUBJECTS.find((s) => s.id === scope.subjectId);
         return {
@@ -125,10 +133,19 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
   const handleBack = () => {
     if ('subjectId' in scope) {
       onNavigate({ view: 'subject', subjectId: scope.subjectId });
+    } else if (scope.kind === 'system') {
+      onNavigate({ view: 'system', systemId: scope.systemId });
     } else {
       onNavigate({ view: 'dashboard' });
     }
   };
+
+  const backLabel =
+    'subjectId' in scope
+      ? '返回学科详情'
+      : scope.kind === 'system'
+        ? `返回 ${getSystemById(scope.systemId).title}`
+        : '返回知识体系';
 
   return (
     <div className="space-y-6">
@@ -141,7 +158,7 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5c5852] dark:text-[#b5afa4] hover:text-[#2b2926] dark:hover:text-[#f5f2e8] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{'subjectId' in scope ? '返回学科详情' : '返回知识库概览'}</span>
+            <span>{backLabel}</span>
           </button>
 
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#2b2926] dark:text-[#f5f2e8] mt-2">

@@ -4,7 +4,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AgreeableMusicBar } from './components/AgreeableMusicBar';
 import { EnglishWordlistModule } from './components/EnglishWordlistModule';
 import { MusicProvider } from './components/MusicContext';
 import {
@@ -16,10 +15,15 @@ import { AppLayout } from './components/knowledge/AppLayout';
 import { CollectionView } from './components/knowledge/CollectionView';
 import { CustomCardModal } from './components/knowledge/CustomCardModal';
 import { Dashboard } from './components/knowledge/Dashboard';
+import { EnglishReadingView } from './components/knowledge/EnglishReadingView';
 import { Flashcard } from './components/knowledge/Flashcard';
+import { QuizWorkbench } from './components/knowledge/QuizWorkbench';
 import { GlobalSearchModal } from './components/knowledge/SearchBar';
 import { SettingsModal } from './components/knowledge/SettingsModal';
 import { SubjectDetail } from './components/knowledge/SubjectDetail';
+import { SystemWorkspace } from './components/knowledge/SystemWorkspace';
+import { WrongbookView } from './components/knowledge/WrongbookView';
+import { WORDLIST_CARDS } from './data/wordlist';
 import {
   addCustomKnowledgeCard,
   applyThemeClass,
@@ -33,11 +37,19 @@ import {
   toggleFavoriteCard,
 } from './state/knowledgeStore';
 import {
+  createDefaultPracticeState,
+  getUnresolvedWrongCount,
+  loadPracticeState,
+  savePracticeState,
+  setReadingFontSize,
+} from './state/practiceStore';
+import {
   CardMasteryStatus,
   KnowledgeCard,
   KnowledgeRoute,
   KnowledgeUserState,
 } from './types/knowledge';
+import { PracticeUserState } from './types/practice';
 
 export default function App() {
   return (
@@ -51,13 +63,15 @@ function AppContent() {
   const [userState, setUserState] = useState<KnowledgeUserState>(() =>
     loadKnowledgeState()
   );
+  const [practiceState, setPracticeState] = useState<PracticeUserState>(() =>
+    loadPracticeState()
+  );
   const [route, setRoute] = useState<KnowledgeRoute>({ view: 'dashboard' });
   const [collectionSearchQuery, setCollectionSearchQuery] = useState<string>('');
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
   const [newCardSubjectId, setNewCardSubjectId] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
-  const [introPlayKey, setIntroPlayKey] = useState<number>(0);
   const [curtainPhase, setCurtainPhase] = useState<CurtainPhase>('stamp');
   const [routeCurtain, setRouteCurtain] = useState<{
     key: number;
@@ -85,6 +99,10 @@ function AppContent() {
     saveKnowledgeState(userState);
   }, [userState]);
 
+  useEffect(() => {
+    savePracticeState(practiceState);
+  }, [practiceState]);
+
   // Global Cmd/Ctrl + K search shortcut when inside Knowledge Folio
   useEffect(() => {
     if (route.view === 'english-folio') return;
@@ -103,6 +121,11 @@ function AppContent() {
   const favoritesCount = useMemo(
     () => allCards.filter((c) => userState.favorites[c.id]).length,
     [allCards, userState.favorites]
+  );
+
+  const unresolvedWrongCount = useMemo(
+    () => getUnresolvedWrongCount(practiceState),
+    [practiceState]
   );
 
   const applyRouteImmediate = useCallback((nextRoute: KnowledgeRoute) => {
@@ -142,7 +165,9 @@ function AppContent() {
       const enteringEnglish = nextRoute.view === 'english-folio';
       setRouteCurtain((prev) => ({
         key: prev.key + 1,
-        label: enteringEnglish ? 'Wordlist Folio · 211' : 'Knowledge Folio · 11408',
+        label: enteringEnglish
+          ? `Wordlist Folio · ${WORDLIST_CARDS.length}`
+          : 'Knowledge Folio',
         tone: enteringEnglish ? 'archival' : 'editorial',
       }));
 
@@ -188,6 +213,7 @@ function AppContent() {
         <>
           <EnglishWordlistModule
             onBackToKnowledge={() => navigateTo({ view: 'dashboard' })}
+            onOpenSettings={() => setIsSettingsOpen(true)}
           />
           <RouteCurtain
             transitionKey={routeCurtain.key}
@@ -202,6 +228,7 @@ function AppContent() {
         theme={userState.theme}
         favoritesCount={favoritesCount}
         recentCount={userState.recentIds.length}
+        unresolvedWrongCount={unresolvedWrongCount}
         mobileNavOpen={mobileNavOpen}
         onCloseMobileNav={() => setMobileNavOpen(false)}
         onToggleMobileNav={() => setMobileNavOpen((o) => !o)}
@@ -214,7 +241,31 @@ function AppContent() {
           }))
         }
         onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenNewCard={() => setNewCardSubjectId('custom')}
+        onOpenNewCard={() => {
+          if (route.view === 'subject') {
+            setNewCardSubjectId(route.subjectId);
+          } else if (route.view === 'system') {
+            setNewCardSubjectId(
+              route.systemId === 'gongkao'
+                ? 'gongkao-xingce'
+                : route.systemId === '11408'
+                  ? 'math-1'
+                  : 'custom'
+            );
+          } else if (
+            route.view === 'practice-quiz' ||
+            route.view === 'wrongbook' ||
+            route.view === 'english-reading'
+          ) {
+            setNewCardSubjectId(
+              route.view === 'english-reading'
+                ? 'english-1'
+                : route.subjectId || 'math-1'
+            );
+          } else {
+            setNewCardSubjectId('custom');
+          }
+        }}
       >
         {route.view === 'dashboard' && (
           <Dashboard
@@ -222,7 +273,18 @@ function AppContent() {
             userState={userState}
             introReady={curtainPhase !== 'stamp'}
             onNavigate={navigateTo}
-            onOpenNewCard={() => setNewCardSubjectId('custom')}
+            onOpenSearch={() => setIsSearchOpen(true)}
+          />
+        )}
+
+        {route.view === 'system' && (
+          <SystemWorkspace
+            systemId={route.systemId}
+            allCards={allCards}
+            userState={userState}
+            unresolvedWrongCount={unresolvedWrongCount}
+            onNavigate={navigateTo}
+            onOpenNewCard={(subjectId) => setNewCardSubjectId(subjectId)}
             onOpenSearch={() => setIsSearchOpen(true)}
           />
         )}
@@ -232,6 +294,7 @@ function AppContent() {
             subjectId={route.subjectId}
             allCards={allCards}
             userState={userState}
+            unresolvedWrongCount={unresolvedWrongCount}
             onNavigate={navigateTo}
             onOpenNewCard={(subjectId) => setNewCardSubjectId(subjectId)}
           />
@@ -254,6 +317,7 @@ function AppContent() {
             currentCardId={route.cardId}
             scope={route.scope}
             userState={userState}
+            readingFontSize={practiceState.readingFontSize}
             disabled={isSearchOpen || isSettingsOpen || newCardSubjectId !== null}
             onSelectCard={(cardId) =>
               navigateTo({ view: 'study', scope: route.scope, cardId })
@@ -261,6 +325,34 @@ function AppContent() {
             onNavigate={navigateTo}
             onToggleFavorite={handleToggleFavorite}
             onSetMastery={handleSetMastery}
+          />
+        )}
+
+        {route.view === 'practice-quiz' && (
+          <QuizWorkbench
+            initialSubjectId={route.subjectId}
+            initialMode={route.mode}
+            practiceState={practiceState}
+            onUpdatePracticeState={setPracticeState}
+            onNavigate={navigateTo}
+          />
+        )}
+
+        {route.view === 'wrongbook' && (
+          <WrongbookView
+            initialSubjectId={route.subjectId}
+            practiceState={practiceState}
+            onUpdatePracticeState={setPracticeState}
+            onNavigate={navigateTo}
+          />
+        )}
+
+        {route.view === 'english-reading' && (
+          <EnglishReadingView
+            initialPassageId={route.passageId}
+            practiceState={practiceState}
+            onUpdatePracticeState={setPracticeState}
+            onNavigate={navigateTo}
           />
         )}
       </AppLayout>
@@ -283,29 +375,6 @@ function AppContent() {
         onClose={() => setIsSearchOpen(false)}
       />
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        theme={userState.theme}
-        settings={userState.settings}
-        onChangeTheme={(theme) => setUserState((prev) => ({ ...prev, theme }))}
-        onUpdateSettings={(settings) =>
-          setUserState((prev) => ({ ...prev, settings }))
-        }
-        onResetProgress={() => {
-          const fresh = createDefaultKnowledgeState();
-          setUserState((prev) => ({
-            ...fresh,
-            theme: prev.theme,
-            customCards: prev.customCards,
-          }));
-        }}
-        onReplayIntro={() => {
-          setIsSettingsOpen(false);
-          setIntroPlayKey((k) => k + 1);
-        }}
-        onClose={() => setIsSettingsOpen(false)}
-      />
-
       <CustomCardModal
         isOpen={newCardSubjectId !== null}
         defaultSubjectId={newCardSubjectId ?? 'custom'}
@@ -314,7 +383,7 @@ function AppContent() {
       />
 
       <FolioOpeningCurtain
-        playKey={introPlayKey}
+        playKey={0}
         onPhaseChange={setCurtainPhase}
       />
 
@@ -326,7 +395,29 @@ function AppContent() {
         </>
       )}
 
-      <AgreeableMusicBar isWordlistView={route.view === 'english-folio'} />
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        theme={userState.theme}
+        settings={userState.settings}
+        readingFontSize={practiceState.readingFontSize}
+        onChangeTheme={(theme) => setUserState((prev) => ({ ...prev, theme }))}
+        onUpdateSettings={(settings) =>
+          setUserState((prev) => ({ ...prev, settings }))
+        }
+        onChangeReadingFontSize={(fontSize) =>
+          setPracticeState((prev) => setReadingFontSize(prev, fontSize))
+        }
+        onResetProgress={() => {
+          const fresh = createDefaultKnowledgeState();
+          setUserState((prev) => ({
+            ...fresh,
+            theme: prev.theme,
+            customCards: prev.customCards,
+          }));
+          setPracticeState(createDefaultPracticeState());
+        }}
+        onClose={() => setIsSettingsOpen(false)}
+      />
     </>
   );
 }

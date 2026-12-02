@@ -22,7 +22,19 @@ export type SubjectIconName =
   | 'sparkles'
   | 'folder';
 
-export type SubjectCategory = 'core' | 'other';
+export type KnowledgeSystemId = '11408' | 'gongkao' | 'other';
+
+export interface KnowledgeSystemSpec {
+  id: KnowledgeSystemId;
+  indexLabel: string;
+  title: string;
+  kicker: string;
+  subtitle: string;
+  accent: SubjectAccentKey;
+  hasEnglishFolio?: boolean;
+}
+
+export type SubjectCategory = 'core' | 'gongkao' | 'other';
 
 export interface Subject {
   id: string;
@@ -30,6 +42,7 @@ export interface Subject {
   shortName: string;
   description: string;
   category: SubjectCategory;
+  systemId: KnowledgeSystemId;
   accent: SubjectAccentKey;
   icon: SubjectIconName;
   syllabusOutline?: string[];
@@ -111,16 +124,25 @@ export type CollectionScope =
   | { kind: 'all' }
   | { kind: 'favorites' }
   | { kind: 'recent' }
+  | { kind: 'system'; systemId: KnowledgeSystemId }
   | { kind: 'subject'; subjectId: string }
   | { kind: 'chapter'; subjectId: string; chapterId: string }
   | { kind: 'set'; subjectId: string; chapterId: string; setId: string };
 
 export type KnowledgeRoute =
   | { view: 'dashboard' }
+  | { view: 'system'; systemId: KnowledgeSystemId }
   | { view: 'subject'; subjectId: string }
   | { view: 'collection'; scope: CollectionScope }
   | { view: 'study'; scope: CollectionScope; cardId: string }
-  | { view: 'english-folio' };
+  | { view: 'english-folio' }
+  | {
+      view: 'practice-quiz';
+      subjectId?: string;
+      mode?: 'all' | 'topic' | 'redo' | 'starred';
+    }
+  | { view: 'wrongbook'; subjectId?: string }
+  | { view: 'english-reading'; passageId?: string };
 
 export type CollectionSortBy = 'default' | 'recent' | 'unmastered' | 'title';
 export type CollectionLayoutMode = 'grid' | 'list';

@@ -1,7 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import { Plus, Search, Settings, X } from 'lucide-react';
 import { SUBJECTS } from '../../data/knowledgeMockData';
-import { KnowledgeRoute, ThemeMode } from '../../types/knowledge';
+import { WORDLIST_CARDS } from '../../data/wordlist';
+import {
+  getSubjectsForSystem,
+  getSystemById,
+  getSystemForSubject,
+} from '../../state/knowledgeStore';
+import {
+  KnowledgeRoute,
+  KnowledgeSystemId,
+  ThemeMode,
+} from '../../types/knowledge';
 import { Header } from './Header';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
@@ -10,6 +20,7 @@ interface AppLayoutProps {
   theme: ThemeMode;
   favoritesCount: number;
   recentCount: number;
+  unresolvedWrongCount?: number;
   mobileNavOpen: boolean;
   onCloseMobileNav: () => void;
   onToggleMobileNav: () => void;
@@ -26,6 +37,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   theme,
   favoritesCount,
   recentCount,
+  unresolvedWrongCount = 0,
   mobileNavOpen,
   onCloseMobileNav,
   onToggleMobileNav,
@@ -66,8 +78,31 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   const isRecentScope =
     route.view === 'collection' && route.scope.kind === 'recent';
 
-  const coreSubjects = SUBJECTS.filter((s) => s.category === 'core');
-  const otherSubjects = SUBJECTS.filter((s) => s.category === 'other');
+  const activeSystemId: KnowledgeSystemId | null = (() => {
+    if (route.view === 'system') return route.systemId;
+    if (route.view === 'subject') return getSystemForSubject(route.subjectId).id;
+    if (
+      route.view === 'practice-quiz' ||
+      route.view === 'wrongbook' ||
+      route.view === 'english-reading'
+    ) {
+      return '11408';
+    }
+    if (route.view === 'collection' || route.view === 'study') {
+      if (route.scope.kind === 'system') return route.scope.systemId;
+      if ('subjectId' in route.scope) {
+        return getSystemForSubject(route.scope.subjectId).id;
+      }
+    }
+    return null;
+  })();
+
+  const activeSystemSubjects = activeSystemId
+    ? getSubjectsForSystem(activeSystemId)
+    : [];
+  const activeSystemTitle = activeSystemId
+    ? getSystemById(activeSystemId).title
+    : '';
 
   const renderSubjectButton = (subject: (typeof SUBJECTS)[number]) => {
     const isActive =
@@ -85,8 +120,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         }}
         className={`w-full py-1.5 text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
           isActive
-            ? 'text-[#f59e0b]'
-            : 'text-[#fffef2]/75 hover:text-[#fffef2]'
+            ? 'text-[#b45309] dark:text-[#f59e0b] font-semibold'
+            : 'text-[#3f3b36] dark:text-[#fffef2]/75 hover:text-[#2b2926] dark:hover:text-[#fffef2]'
         }`}
       >
         <span className="truncate">{subject.name}</span>
@@ -95,7 +130,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             →
           </span>
         ) : subject.shortName ? (
-          <span className="text-[10px] font-mono text-[#fffef2]/40 shrink-0">
+          <span className="text-[10px] font-mono text-[#5c5852]/75 dark:text-[#fffef2]/40 shrink-0">
             {subject.shortName}
           </span>
         ) : null}
@@ -112,12 +147,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             onNavigate({ view: 'dashboard' });
             onCloseMobileNav();
           }}
-          className="font-hand text-[2.35rem] leading-none text-[#f59e0b] hover:opacity-90 transition-opacity cursor-pointer block text-left mb-5"
+          className="font-hand text-[2.35rem] leading-none text-[#b45309] dark:text-[#f59e0b] hover:opacity-90 transition-opacity cursor-pointer block text-left mb-5"
         >
           Folio.
         </button>
 
-        <nav aria-label="知识库主导航" className="divide-y divide-white/10">
+        <nav aria-label="知识库主导航" className="divide-y divide-[#2b2926]/10 dark:divide-white/10">
           <button
             type="button"
             onClick={() => {
@@ -126,8 +161,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             }}
             className={`w-full py-2.5 text-[15px] font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               route.view === 'dashboard'
-                ? 'text-[#f59e0b]'
-                : 'text-[#fffef2] hover:text-[#f59e0b]'
+                ? 'text-[#b45309] dark:text-[#f59e0b] font-semibold'
+                : 'text-[#2b2926] dark:text-[#fffef2] hover:text-[#b45309] dark:hover:text-[#f59e0b]'
             }`}
           >
             <span>概览</span>
@@ -146,8 +181,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             }}
             className={`w-full py-2.5 text-[15px] font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isAllScope
-                ? 'text-[#f59e0b]'
-                : 'text-[#fffef2] hover:text-[#f59e0b]'
+                ? 'text-[#b45309] dark:text-[#f59e0b] font-semibold'
+                : 'text-[#2b2926] dark:text-[#fffef2] hover:text-[#b45309] dark:hover:text-[#f59e0b]'
             }`}
           >
             <span>知识库</span>
@@ -166,12 +201,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             }}
             className={`w-full py-2.5 text-[15px] font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isFavScope
-                ? 'text-[#f59e0b]'
-                : 'text-[#fffef2] hover:text-[#f59e0b]'
+                ? 'text-[#b45309] dark:text-[#f59e0b] font-semibold'
+                : 'text-[#2b2926] dark:text-[#fffef2] hover:text-[#b45309] dark:hover:text-[#f59e0b]'
             }`}
           >
             <span>收藏夹</span>
-            <span className="font-mono-tabular text-sm opacity-80">
+            <span className="font-mono-tabular text-sm text-[#5c5852] dark:text-[#fffef2]/80">
               ({favoritesCount})
             </span>
           </button>
@@ -184,12 +219,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             }}
             className={`w-full py-2.5 text-[15px] font-medium flex items-center justify-between transition-colors cursor-pointer whitespace-nowrap ${
               isRecentScope
-                ? 'text-[#f59e0b]'
-                : 'text-[#fffef2] hover:text-[#f59e0b]'
+                ? 'text-[#b45309] dark:text-[#f59e0b] font-semibold'
+                : 'text-[#2b2926] dark:text-[#fffef2] hover:text-[#b45309] dark:hover:text-[#f59e0b]'
             }`}
           >
             <span>最近浏览</span>
-            <span className="font-mono-tabular text-sm opacity-80">
+            <span className="font-mono-tabular text-sm text-[#5c5852] dark:text-[#fffef2]/80">
               ({recentCount})
             </span>
           </button>
@@ -200,37 +235,112 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onNavigate({ view: 'english-folio' });
               onCloseMobileNav();
             }}
-            className="w-full py-2.5 text-[15px] font-medium flex items-center justify-between text-[#f59e0b] hover:text-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full py-2.5 text-[15px] font-medium flex items-center justify-between text-[#b45309] dark:text-[#f59e0b] hover:text-[#92400e] dark:hover:text-[#fbbf24] transition-colors cursor-pointer whitespace-nowrap"
           >
             <span>英语 3D</span>
-            <span className="text-xs font-mono opacity-80">211 词</span>
+            <span className="text-xs font-mono text-[#b45309]/80 dark:text-[#f59e0b]/80">
+              {WORDLIST_CARDS.length} 词
+            </span>
           </button>
         </nav>
 
-        {/* Quiet Subject Bookshelf Quick Jump: 11408 Core & Other */}
-        <div className="mt-4 pt-4 border-t border-white/10 space-y-3.5">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#f59e0b]/85 mb-1.5">
-              11408 考研科目
-            </p>
-            <div className="space-y-0.5">
-              {coreSubjects.map(renderSubjectButton)}
+        {/* Context-aware Active System Subjects (shown when inside a system/subject) */}
+        {activeSystemSubjects.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-[#2b2926]/12 dark:border-white/10">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeSystemId) {
+                    onNavigate({ view: 'system', systemId: activeSystemId });
+                    onCloseMobileNav();
+                  }
+                }}
+                className="text-[11px] font-semibold tracking-[0.06em] text-[#b45309] dark:text-[#f59e0b]/90 hover:text-[#92400e] dark:hover:text-[#f59e0b] truncate text-left cursor-pointer"
+              >
+                {activeSystemTitle} · 科目
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate({ view: 'dashboard' });
+                  onCloseMobileNav();
+                }}
+                className="text-[10px] text-[#5c5852] dark:text-[#fffef2]/45 hover:text-[#2b2926] dark:hover:text-[#fffef2] whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                切换
+              </button>
             </div>
-          </div>
+            <div className="space-y-0.5">
+              {activeSystemSubjects.map(renderSubjectButton)}
+            </div>
 
-          <div className="pt-3 border-t border-white/10">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#fffef2]/45 mb-1.5">
-              其他拓展
-            </p>
-            <div className="space-y-0.5">
-              {otherSubjects.map(renderSubjectButton)}
-            </div>
+            {activeSystemId === '11408' && (
+              <div className="mt-3.5 pt-3.5 border-t border-[#2b2926]/10 dark:border-white/10">
+                <span className="block text-[11px] font-semibold tracking-[0.06em] text-[#b45309] dark:text-[#f59e0b]/90 mb-1.5">
+                  刷题与复盘
+                </span>
+                <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate({ view: 'practice-quiz' });
+                      onCloseMobileNav();
+                    }}
+                    className={`w-full py-1.5 text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      route.view === 'practice-quiz'
+                        ? 'text-[#b45309] dark:text-[#f59e0b] font-semibold'
+                        : 'text-[#3f3b36] dark:text-[#fffef2]/75 hover:text-[#2b2926] dark:hover:text-[#fffef2]'
+                    }`}
+                  >
+                    <span>真题刷题</span>
+                    {route.view === 'practice-quiz' && (
+                      <span aria-hidden="true">→</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate({ view: 'english-reading' });
+                      onCloseMobileNav();
+                    }}
+                    className={`w-full py-1.5 text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      route.view === 'english-reading'
+                        ? 'text-[#b45309] dark:text-[#f59e0b] font-semibold'
+                        : 'text-[#3f3b36] dark:text-[#fffef2]/75 hover:text-[#2b2926] dark:hover:text-[#fffef2]'
+                    }`}
+                  >
+                    <span>英语精读</span>
+                    {route.view === 'english-reading' && (
+                      <span aria-hidden="true">→</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onNavigate({ view: 'wrongbook' });
+                      onCloseMobileNav();
+                    }}
+                    className={`w-full py-1.5 text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      route.view === 'wrongbook'
+                        ? 'text-[#b45309] dark:text-[#f59e0b] font-semibold'
+                        : 'text-[#3f3b36] dark:text-[#fffef2]/75 hover:text-[#2b2926] dark:hover:text-[#fffef2]'
+                    }`}
+                  >
+                    <span>错题本</span>
+                    <span className="font-mono-tabular text-[11px] text-[#9a3412] dark:text-[#f87171]">
+                      ({unresolvedWrongCount})
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Bottom Functional Controls (Search, Theme, Settings) */}
-      <div className="mt-5 pt-4 border-t border-white/10 space-y-2.5">
+      <div className="mt-5 pt-4 border-t border-[#2b2926]/12 dark:border-white/10 space-y-2.5">
         <div className="flex items-center gap-2 flex-wrap">
           <ThemeSwitcher
             theme={theme}
@@ -244,7 +354,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               onOpenSettings();
               onCloseMobileNav();
             }}
-            className="min-h-[36px] px-3 py-1.5 inline-flex items-center gap-1.5 text-xs font-medium rounded-full border border-white/20 text-[#fffef2]/90 hover:border-[#f59e0b] hover:text-[#f59e0b] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[36px] px-3 py-1.5 inline-flex items-center gap-1.5 text-xs font-medium rounded-full border border-[#2b2926]/20 dark:border-white/20 bg-[#fffef2]/70 dark:bg-transparent text-[#2b2926] dark:text-[#fffef2]/90 hover:border-[#b45309] dark:hover:border-[#f59e0b] hover:text-[#b45309] dark:hover:text-[#f59e0b] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
             <span>设置</span>
@@ -258,13 +368,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             }}
             aria-label="搜索档案"
             title="搜索档案 (⌘K)"
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full border border-white/20 text-[#fffef2]/90 hover:border-[#f59e0b] hover:text-[#f59e0b] transition-colors shrink-0 cursor-pointer"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-full border border-[#2b2926]/20 dark:border-white/20 bg-[#fffef2]/70 dark:bg-transparent text-[#2b2926] dark:text-[#fffef2]/90 hover:border-[#b45309] dark:hover:border-[#f59e0b] hover:text-[#b45309] dark:hover:text-[#f59e0b] transition-colors shrink-0 cursor-pointer"
           >
             <Search className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
 
-        <p className="text-[11px] text-[#fffef2]/45">Knowledge Folio · 11408</p>
+        <p className="text-[11px] text-[#5c5852]/80 dark:text-[#fffef2]/45">
+          Knowledge Folio
+        </p>
       </div>
     </div>
   );
@@ -272,10 +384,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
   return (
     <div className="min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden w-full bg-[#fffef2] dark:bg-[#141311] text-[#2b2926] dark:text-[#f5f2e8] sm:p-2.5 lg:p-4 2xl:p-5">
       <div className="max-w-[1780px] mx-auto w-full min-h-[100dvh] sm:min-h-[calc(100dvh-1.25rem)] lg:h-full lg:min-h-0 lg:overflow-hidden bg-[#ffffff] dark:bg-[#1d1b18] sm:border-[3px] border-[#2b2926] dark:border-[#4a453e] sm:shadow-[12px_12px_0_#2b2926] dark:sm:shadow-[12px_12px_0_#070706] grid grid-cols-1 lg:grid-cols-[264px_1fr] xl:grid-cols-[276px_1fr] relative">
-        {/* Desktop Dark Ink Sidebar — locked in place, zero scroll wobble */}
+        {/* Desktop Sidebar: Warm Archival Linen in light mode, Deep Obsidian in dark mode */}
         <aside
           aria-label="Folio 主导航栏"
-          className="hidden lg:flex lg:flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#2b2926] dark:bg-[#12110f] text-[#fffef2] border-r-[3px] border-[#2b2926] dark:border-[#4a453e]"
+          className="hidden lg:flex lg:flex-col lg:h-full lg:min-h-0 lg:overflow-y-auto bg-[#f4efe2] dark:bg-[#12110f] text-[#2b2926] dark:text-[#fffef2] border-r-[2px] border-[#2b2926]/85 dark:border-[#4a453e]"
         >
           {sidebarContent}
         </aside>
@@ -292,12 +404,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               className="fixed inset-0 bg-[#2b2926]/55 dark:bg-black/70"
               onClick={onCloseMobileNav}
             />
-            <aside className="relative w-72 max-w-[84vw] h-full bg-[#2b2926] dark:bg-[#12110f] text-[#fffef2] border-r-2 border-[#4a453e] z-10 overflow-y-auto">
+            <aside className="relative w-72 max-w-[84vw] h-full bg-[#f4efe2] dark:bg-[#12110f] text-[#2b2926] dark:text-[#fffef2] border-r-2 border-[#2b2926] dark:border-[#4a453e] z-10 overflow-y-auto">
               <button
                 type="button"
                 onClick={onCloseMobileNav}
                 aria-label="关闭导航菜单"
-                className="absolute top-6 right-5 p-2 rounded-full border border-white/20 text-[#fffef2] hover:border-[#f59e0b] hover:text-[#f59e0b] cursor-pointer"
+                className="absolute top-6 right-5 p-2 rounded-full border border-[#2b2926]/20 dark:border-white/20 text-[#2b2926] dark:text-[#fffef2] hover:border-[#b45309] dark:hover:border-[#f59e0b] hover:text-[#b45309] dark:hover:text-[#f59e0b] cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>

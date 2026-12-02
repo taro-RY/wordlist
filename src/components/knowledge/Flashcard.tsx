@@ -20,6 +20,7 @@ import {
   KnowledgeRoute,
   KnowledgeUserState,
 } from '../../types/knowledge';
+import { ReadingFontSize } from '../../types/practice';
 import { MathText } from '../../utils/mathRender';
 import { CodeCard } from './CodeCard';
 import { ComparisonCard } from './ComparisonCard';
@@ -31,6 +32,7 @@ interface FlashcardProps {
   currentCardId: string;
   scope: CollectionScope;
   userState: KnowledgeUserState;
+  readingFontSize?: ReadingFontSize;
   disabled?: boolean;
   onSelectCard: (cardId: string) => void;
   onNavigate: (route: KnowledgeRoute) => void;
@@ -43,6 +45,7 @@ export const Flashcard: React.FC<FlashcardProps> = ({
   currentCardId,
   scope,
   userState,
+  readingFontSize = 'standard',
   disabled = false,
   onSelectCard,
   onNavigate,
@@ -256,7 +259,13 @@ export const Flashcard: React.FC<FlashcardProps> = ({
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#2b2926] dark:text-[#f5f2e8] leading-snug">
             {card.title}
           </h1>
-          <p className="mt-3 text-sm sm:text-base text-[#4b4741] dark:text-[#d5cfc4] leading-relaxed">
+          <p
+            className={`mt-3 text-[#4b4741] dark:text-[#d5cfc4] leading-relaxed ${
+              readingFontSize === 'large'
+                ? 'text-base sm:text-lg'
+                : 'text-sm sm:text-base'
+            }`}
+          >
             <MathText text={card.prompt} />
           </p>
         </div>
@@ -284,11 +293,23 @@ export const Flashcard: React.FC<FlashcardProps> = ({
             )}
             {card.type === 'standard' && card.standard && (
               <div className="space-y-3">
-                <p className="text-sm sm:text-base text-[#2b2926] dark:text-[#f5f2e8] leading-relaxed font-medium">
+                <p
+                  className={`text-[#2b2926] dark:text-[#f5f2e8] leading-relaxed font-medium ${
+                    readingFontSize === 'large'
+                      ? 'text-base sm:text-lg'
+                      : 'text-sm sm:text-base'
+                  }`}
+                >
                   <MathText text={card.standard.answer} />
                 </p>
                 {card.standard.notes && (
-                  <p className="text-xs sm:text-sm text-[#5c5852] dark:text-[#b5afa4] leading-relaxed pt-2 border-t border-dashed border-[#2b2926]/15 dark:border-white/15">
+                  <p
+                    className={`text-[#5c5852] dark:text-[#b5afa4] leading-relaxed pt-2 border-t border-dashed border-[#2b2926]/15 dark:border-white/15 ${
+                      readingFontSize === 'large'
+                        ? 'text-sm sm:text-base'
+                        : 'text-xs sm:text-sm'
+                    }`}
+                  >
                     <MathText text={card.standard.notes} />
                   </p>
                 )}

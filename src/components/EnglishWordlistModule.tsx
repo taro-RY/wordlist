@@ -37,10 +37,12 @@ import {
 
 interface EnglishWordlistModuleProps {
   onBackToKnowledge: () => void;
+  onOpenSettings?: () => void;
 }
 
 export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
   onBackToKnowledge,
+  onOpenSettings,
 }) => {
   const folioRef = useRef<BookDeckHandle | null>(null);
   const wordlistRef = useRef<BookDeckHandle | null>(null);
@@ -402,6 +404,7 @@ export const EnglishWordlistModule: React.FC<EnglishWordlistModuleProps> = ({
         onOpenReviewQueue={handleOpenReviewQueue}
         onOpenContents={() => setIsContentsOpen(true)}
         onBackToKnowledge={onBackToKnowledge}
+        onOpenSettings={onOpenSettings}
       />
 
       <StudyFeedbackBanner

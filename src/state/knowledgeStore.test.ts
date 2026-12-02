@@ -3,15 +3,22 @@ import assert from 'node:assert/strict';
 import {
   addCustomKnowledgeCard,
   computeSubjectSummaryStats,
+  computeSystemSummaryStats,
   createDefaultKnowledgeState,
   filterAndSortKnowledgeCards,
   getAllCards,
   getCardsForScope,
+  getSubjectsForSystem,
+  getSystemForSubject,
   recordRecentCard,
   setCardMasteryStatus,
   toggleFavoriteCard,
 } from './knowledgeStore';
-import { INITIAL_KNOWLEDGE_CARDS, SUBJECTS } from '../data/knowledgeMockData';
+import {
+  INITIAL_KNOWLEDGE_CARDS,
+  KNOWLEDGE_SYSTEMS,
+  SUBJECTS,
+} from '../data/knowledgeMockData';
 import { parseMathSegments } from '../utils/mathRender';
 import { tokenizeCodeLine } from '../utils/codeHighlight';
 
@@ -135,4 +142,42 @@ test('parseMathSegments and tokenizeCodeLine split math and code tokens accurate
   assert.ok(tokens.some((t) => t.kind === 'keyword' && t.text === 'const'));
   assert.ok(tokens.some((t) => t.kind === 'number' && t.text === '42'));
   assert.ok(tokens.some((t) => t.kind === 'comment' && t.text === '// answer'));
+});
+
+test('KNOWLEDGE_SYSTEMS partitions subjects cleanly across 11408, gongkao, and other', () => {
+  assert.deepEqual(
+    KNOWLEDGE_SYSTEMS.map((s) => s.id),
+    ['11408', 'gongkao', 'other']
+  );
+
+  assert.deepEqual(
+    getSubjectsForSystem('11408').map((s) => s.id),
+    ['math-1', 'english-1', 'cs-408', 'politics']
+  );
+  assert.deepEqual(
+    getSubjectsForSystem('gongkao').map((s) => s.id),
+    ['gongkao-xingce', 'gongkao-shenlun']
+  );
+  assert.deepEqual(
+    getSubjectsForSystem('other').map((s) => s.id),
+    ['cs-tech', 'ai-agent', 'custom']
+  );
+
+  assert.equal(getSystemForSubject('math-1').id, '11408');
+  assert.equal(getSystemForSubject('gongkao-xingce').id, 'gongkao');
+  assert.equal(getSystemForSubject('ai-agent').id, 'other');
+
+  const state = createDefaultKnowledgeState();
+  const all = getAllCards(state);
+
+  const gkCards = getCardsForScope(all, state, {
+    kind: 'system',
+    systemId: 'gongkao',
+  });
+  assert.ok(gkCards.length >= 3);
+  assert.ok(gkCards.every((c) => c.subjectId.startsWith('gongkao-')));
+
+  const stats11408 = computeSystemSummaryStats('11408', all, state);
+  assert.equal(stats11408.subjectCount, 4);
+  assert.ok(stats11408.cardCount >= 80);
 });
